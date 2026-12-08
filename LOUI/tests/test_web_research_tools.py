@@ -17,7 +17,7 @@ def test_search_public_web_formats_results():
     assert "Example story" in result
     assert "https://example.com/story" in result
     assert "A useful summary." in result
-    assert "Example guide" in result
+    assert "Example guide" in result\n    assert "<<<BEGIN_UNTRUSTED_DATA" in result\n    assert "<<<END_UNTRUSTED_DATA>>>" in result
 
 
 def test_search_public_web_rejects_empty_or_long_queries():
