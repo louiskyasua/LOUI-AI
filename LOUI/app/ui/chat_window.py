@@ -188,6 +188,8 @@ class ChatWindow(QMainWindow):
         self.runtime = runtime
         self.messages: list[ChatMessage] = runtime.memory.recent_messages()
         self._assistant_text = ""
+        self._last_assistant_text = ""
+        self._speech_thread: SpeechThread | None = None
         self._quit_requested = False
 
         self.setWindowTitle("LOUI — AI Assistant")
@@ -371,6 +373,8 @@ class ChatWindow(QMainWindow):
             assistant_message = ChatMessage(role="assistant", content=self._assistant_text)
             self.messages.append(assistant_message)
             self.runtime.memory.add_message(assistant_message)
+            self._last_assistant_text = self._assistant_text.strip()
+            self.speak_button.setEnabled(bool(self._last_assistant_text))
             self.chat_view.moveCursor(QTextCursor.MoveOperation.End)
             self.chat_view.insertPlainText("\n\n")
         self.send_button.setEnabled(True)
@@ -413,6 +417,8 @@ class ChatWindow(QMainWindow):
         self.messages.clear()
         self.chat_view.clear()
         self._assistant_text = ""
+        self._last_assistant_text = ""
+        self.speak_button.setEnabled(False)
 
     @staticmethod
     def _startup_file() -> Path | None:
@@ -477,6 +483,8 @@ class ChatWindow(QMainWindow):
         self._quit_requested = True
         self.mascot.hide()
         self.tray_icon.hide()
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.wait(3000)
         self.worker.shutdown()
         QApplication.quit()
 
