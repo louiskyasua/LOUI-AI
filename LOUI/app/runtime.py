@@ -8,6 +8,7 @@ from pathlib import Path
 from app.agent.runner import AgentRunner
 from app.agent.tools import ToolExecutor, ToolRegistry
 from app.agent.workspace_tools import register_workspace_tools
+from app.agent.computer_file_tools import register_computer_file_tools
 from app.core.config import LouiConfig, load_config
 from app.core.connectivity import ConnectivityMonitor
 from app.core.events import EventBus
@@ -76,6 +77,7 @@ def create_runtime(
 
     registry = ToolRegistry()
     register_workspace_tools(registry, paths.root)
+    register_computer_file_tools(registry, Path.home())
     executor = ToolExecutor(
         registry,
         PermissionGuard(
