@@ -32,13 +32,16 @@ _TEXT_SUFFIXES = {
 
 def discover_local_roots(user_home: Path) -> tuple[Path, ...]:
     """Return the home folder and available Windows drive roots."""
-    roots = {user_home.resolve()}
+    home = user_home.resolve()
+    roots = [home]
     if __import__("os").name == "nt":
         for letter in string.ascii_uppercase:
-            drive = Path(f"{letter}:\\\\")
+            drive = Path(f"{letter}:/")
             if drive.exists():
-                roots.add(drive.resolve())
-    return tuple(sorted(roots, key=lambda item: str(item).lower()))
+                resolved = drive.resolve()
+                if resolved not in roots:
+                    roots.append(resolved)
+    return tuple(roots)
 
 
 def _allowed_path(roots: tuple[Path, ...], supplied: str) -> Path:
