@@ -323,13 +323,20 @@ class OllamaProvider(BaseIntelligenceProvider):
         calls: list[ToolCall] = []
         for tc in msg.get("tool_calls") or []:
             fn = tc.get("function") or {}
-            args = fn.get("arguments") or {}
+            raw_args = fn.get("arguments") or {}
+            if isinstance(raw_args, str):
+                try:
+                    args = json.loads(raw_args)
+                except json.JSONDecodeError:
+                    args = {}
+            else:
+                args = raw_args
             calls.append(
                 ToolCall(
                     call_id=f"call_{uuid4().hex[:12]}",
                     name=fn.get("name", ""),
                     arguments=args if isinstance(args, dict) else {},
-                    raw_arguments=json.dumps(args),
+                    raw_arguments=raw_args if isinstance(raw_args, str) else json.dumps(raw_args),
                 )
             )
         eval_ns = data.get("eval_duration", 0) or 0
