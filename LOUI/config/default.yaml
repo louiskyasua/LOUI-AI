@@ -1,0 +1,80 @@
+# Project LOUI - Default Runtime Configuration
+app:
+  name: "LOUI"
+  pronunciation: "Louie"
+  version: "0.1.0"
+  environment: "development"
+
+logging:
+  level: "INFO"
+  max_bytes: 5242880  # 5 MB
+  backup_count: 5
+  redact_secrets: true
+
+connectivity:
+  probe_interval_seconds: 15.0
+  probe_timeout_seconds: 3.0
+  failure_threshold: 2
+  recovery_threshold: 2
+  force_offline: false
+
+intelligence:
+  prefer_online: true
+  default_reasoning_effort: "medium"
+  max_autonomous_steps_online: 8
+  max_autonomous_steps_offline: 3
+  stream_responses: true
+
+voice:
+  enabled: false
+  continuous_listening: false
+  wake_word: "Jarvis"
+  wake_word_backend: "auto"  # auto | openwakeword_hey_jarvis | vad_keyword
+  wake_word_threshold: 0.5
+  stt_model: "base.en"
+  stt_compute_type: "int8"
+  stt_cpu_threads: 4
+  stt_beam_size: 1
+  stt_idle_unload_seconds: 180
+  tts_engine: "kokoro"  # kokoro | pyttsx3
+  tts_voice: "am_michael"
+  tts_speed: 1.05
+  barge_in_enabled: true
+  acoustic_profile: "speakers"  # speakers | headset
+
+memory:
+  db_filename: "loui.db"
+  embedding_model: "BAAI/bge-small-en-v1.5"
+  embedding_idle_unload_seconds: 300
+  top_k_retrieval: 6
+  encrypt_sensitive_dpapi: true
+  allow_local_only_memories: true
+
+vision:
+  max_capture_width: 1600
+  max_capture_height: 900
+  include_uia_tree: true
+  offline_ocr_backend: "auto"  # auto | winocr | rapidocr
+  ocr_idle_unload_seconds: 180
+  allow_on_demand_offline_vlm: true
+
+automation:
+  require_confirmation_for_tier2: true
+  prefer_recycle_bin: true
+  browser_headless: false
+
+hardware:
+  target_profile: "elitebook_830_g6"
+  max_combined_ai_ram_gb: 7.5
+  min_system_free_ram_gb: 2.5
+  max_offline_disk_gb: 15.0
+  cpu_inference_threads: 4
+
+ui:
+  theme: "jarvis_dark_navy"
+  accent_primary: "#00D4FF"
+  accent_secondary: "#0077FF"
+  background_primary: "#060A14"
+  background_secondary: "#0B1324"
+  global_hotkey: "ctrl+shift+space"
+  minimize_to_tray: true

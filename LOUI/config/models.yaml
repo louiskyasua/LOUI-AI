@@ -1,0 +1,83 @@
+# Project LOUI - Model Registry & Hardware Profiles
+# Model IDs are externalized here so provider updates require no code changes.
+
+online:
+  provider: "openai_responses"
+  default_model: "gpt-6.2-sol"
+  tiers:
+    fast:
+      model: "gpt-6-luna"
+      supports_vision: true
+      supports_tools: true
+      supports_web_search: true
+      supports_reasoning: true
+      max_context_tokens: 400000
+    balanced:
+      model: "gpt-6.2-sol"
+      supports_vision: true
+      supports_tools: true
+      supports_web_search: true
+      supports_reasoning: true
+      max_context_tokens: 1000000
+    deep_reasoning:
+      model: "gpt-6.2-astra"
+      supports_vision: true
+      supports_tools: true
+      supports_web_search: true
+      supports_reasoning: true
+      max_context_tokens: 1050000
+    vision_ui:
+      model: "gpt-6.1-terra"
+      supports_vision: true
+      supports_tools: true
+      supports_web_search: true
+      supports_reasoning: true
+      max_context_tokens: 400000
+
+offline:
+  provider: "ollama"
+  base_url: "http://127.0.0.1:11434"
+  keep_alive_when_online: "0s"
+  keep_alive_when_offline: "10m"
+  default_num_ctx: 4096
+  fallback_num_ctx: 2048
+  default_model: "qwen3:8b"  # Will be validated/updated by Phase 1 benchmark_ollama.py
+  fallback_light_model: "phi4-mini"
+  default_vision_model: "qwen3.5:4b"
+  candidates:
+    - id: "phi4-mini"
+      role: "fast_reasoning"
+      quant: "Q4_K_M"
+      approx_ram_gb: 3.0
+      supports_vision: false
+      supports_tools: true
+    - id: "qwen3:4b"
+      role: "light_general"
+      quant: "Q4_K_M"
+      approx_ram_gb: 3.0
+      supports_vision: false
+      supports_tools: true
+    - id: "qwen2.5-coder:7b"
+      role: "coding"
+      quant: "Q4_K_M"
+      approx_ram_gb: 4.8
+      supports_vision: false
+      supports_tools: false
+    - id: "qwen3:8b"
+      role: "general"
+      quant: "Q4_K_M"
+      approx_ram_gb: 5.5
+      supports_vision: false
+      supports_tools: true
+    - id: "qwen3.5:4b"
+      role: "vision_on_demand"
+      quant: "Q4_K_M"
+      approx_ram_gb: 3.5
+      supports_vision: true
+      supports_tools: true
+    - id: "gemma3:4b"
+      role: "vision_alt_on_demand"
+      quant: "Q4_K_M"
+      approx_ram_gb: 3.4
+      supports_vision: true
+      supports_tools: false
