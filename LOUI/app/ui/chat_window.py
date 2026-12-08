@@ -138,6 +138,7 @@ class WakeWordThread(QThread):
     """Run the local microphone wake-word listener outside the UI thread."""
 
     detected = Signal()
+    command_received = Signal(str)
     failed = Signal(str)
 
     def __init__(self) -> None:
@@ -148,7 +149,7 @@ class WakeWordThread(QThread):
         try:
             from app.voice.wake_word import WakeWordListener
             self._listener = WakeWordListener()
-            self._listener.listen(self.detected.emit)
+            self._listener.listen(self.detected.emit, self.command_received.emit)
         except Exception as exc:
             self.failed.emit(str(exc))
 
@@ -512,6 +513,7 @@ class ChatWindow(QMainWindow):
         if enabled:
             self._wake_thread = WakeWordThread()
             self._wake_thread.detected.connect(self._on_wake_word_detected)
+            self._wake_thread.command_received.connect(self._on_voice_command)
             self._wake_thread.failed.connect(self._on_wake_word_failed)
             self._wake_thread.finished.connect(self._on_wake_word_finished)
             self.wake_button.setText("Listening for LOUI…")
@@ -528,8 +530,16 @@ class ChatWindow(QMainWindow):
         self.showNormal()
         self.raise_()
         self.activateWindow()
-        self.status_label.setText("I heard LOUI")
-        self._append_line("VOICE", "I heard you. What can I do?")
+        self.status_label.setText("Listening for your command…")
+        self._append_line("VOICE", "I heard you. Listening for your command…")
+
+    def _on_voice_command(self, transcript: str) -> None:
+        """Send the locally transcribed utterance through the normal chat pipeline."""
+        if not self.wake_button.isChecked() or not transcript.strip():
+            return
+        self.input_box.setPlainText(transcript.strip())
+        self.status_label.setText("Command recognized")
+        self.send_message()
 
     def _on_wake_word_failed(self, message: str) -> None:
         self.wake_button.blockSignals(True)
