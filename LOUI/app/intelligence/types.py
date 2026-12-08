@@ -88,6 +88,7 @@ class IntelligenceRequest:
     instructions: str = ""
     tier: str = "balanced"  # fast | balanced | deep_reasoning | vision_ui
     model_override: str | None = None
+    provider_override: str | None = None  # auto | online | offline
     tools: Sequence[ToolDefinition] = ()
     enable_web_search: bool = False
     reasoning_effort: str | None = None  # low | medium | high

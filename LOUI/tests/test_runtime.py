@@ -27,6 +27,14 @@ def test_create_runtime_wires_configured_providers(tmp_path) -> None:
         "write_computer_file",
         "move_computer_file",
         "delete_computer_file",
+        "launch_application",
+        "open_computer_location",
+        "find_computer_files",
+        "get_active_window",
+        "get_system_status",
+        "open_website",
+        "search_public_web",
+        "read_public_webpage",
     )
     assert runtime.agent is not None
     assert runtime.connectivity.status().ollama_reachable is False

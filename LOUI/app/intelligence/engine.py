@@ -38,7 +38,11 @@ class AssistantEngine:
         self._online = online_provider
         self._offline = offline_provider
 
-    def _prefer_online(self) -> bool:
+    def _prefer_online(self, request: IntelligenceRequest | None = None) -> bool:
+        if request is not None and request.provider_override == "offline":
+            return False
+        if request is not None and request.provider_override == "online":
+            return True
         return self._config.intelligence.prefer_online and self._connectivity.is_online
 
     async def stream_generate(
@@ -47,7 +51,7 @@ class AssistantEngine:
         **kwargs: Any,
     ) -> AsyncIterator[IntelligenceChunk]:
         """Yield one provider's response; never switch providers after output starts."""
-        if not self._prefer_online():
+        if not self._prefer_online(request):
             async for chunk in self._offline.stream_generate(request, **kwargs):
                 yield chunk
             return

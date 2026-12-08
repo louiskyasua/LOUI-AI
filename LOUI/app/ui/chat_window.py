@@ -6,6 +6,7 @@ import asyncio
 import itertools
 import os
 import sys
+import threading
 from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QThread, Signal, Qt
 from PySide6.QtGui import QPixmap, QTextCursor
@@ -14,6 +15,11 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QComboBox,
+    QDialog,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QPushButton,
     QMessageBox,
     QMenu,
@@ -26,6 +32,9 @@ from PySide6.QtWidgets import (
 )
 
 from app.intelligence.types import ChatMessage, IntelligenceChunk, IntelligenceRequest
+from app.intelligence.personality import LOUI_PERSONALITY
+from app.memory.suggestions import suggest_memory_fact
+from app.security.redaction import redact_secrets
 from app.runtime import LouiRuntime
 
 
@@ -98,9 +107,11 @@ class RuntimeThread(QThread):
                 self.chunk_received.emit(chunk)
         except Exception as exc:
             # Provider errors can contain endpoint details; keep the UI message concise.
-            self.request_failed.emit(
-                f"{type(exc).__name__}. Check your OpenAI configuration or Ollama service."
+            safe_detail = redact_secrets(
+                str(exc),
+                extra_secrets=[self.runtime.secrets.get_secret("OPENAI_API_KEY") or ""],
             )
+            self.request_failed.emit(f"{type(exc).__name__}: {safe_detail}")
         finally:
             self.request_finished.emit()
 
@@ -110,6 +121,129 @@ class RuntimeThread(QThread):
             self.wait(5000)
 
 
+
+
+class SpeechThread(QThread):
+    """Run text-to-speech away from the UI thread."""
+
+    failed = Signal(str)
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.text = text
+        self._stop_event = threading.Event()
+
+    def stop_speaking(self) -> None:
+        self._stop_event.set()
+
+    def run(self) -> None:
+        try:
+            from app.voice.output import speak_text
+            speak_text(self.text, stop_event=self._stop_event)
+        except Exception as exc:
+            self.failed.emit(f"Voice output failed: {type(exc).__name__}. Check audio settings.")
+
+
+class WakeWordThread(QThread):
+    """Run the local microphone wake-word listener outside the UI thread."""
+
+    detected = Signal()
+    command_received = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._listener = None
+
+    def run(self) -> None:
+        try:
+            from app.voice.wake_word import WakeWordListener
+            self._listener = WakeWordListener()
+            self._listener.listen(self.detected.emit, self.command_received.emit)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+    def stop_listening(self) -> None:
+        if self._listener is not None:
+            self._listener.stop()
+        self.requestInterruption()
+        self.wait(4000)
+
+
+class MemoryManagerDialog(QDialog):
+    """Review, add, and remove user-approved local memory facts."""
+
+    def __init__(self, memory, parent=None) -> None:
+        super().__init__(parent)
+        self.memory = memory
+        self.setWindowTitle("LOUI Memory Manager")
+        self.resize(620, 440)
+        layout = QVBoxLayout(self)
+        intro = QLabel("These facts are saved on this computer and shared with Online AI and Ollama.")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        self.fact_list = QListWidget()
+        layout.addWidget(self.fact_list, 1)
+        self.category_input = QLineEdit()
+        self.category_input.setPlaceholderText("Category (e.g. preferences, projects)")
+        layout.addWidget(self.category_input)
+        self.fact_input = QLineEdit()
+        self.fact_input.setPlaceholderText("Fact to remember")
+        layout.addWidget(self.fact_input)
+        actions = QHBoxLayout()
+        add_button = QPushButton("Save fact")
+        add_button.clicked.connect(self.add_fact)
+        actions.addWidget(add_button)
+        delete_button = QPushButton("Delete selected")
+        delete_button.clicked.connect(self.delete_selected)
+        actions.addWidget(delete_button)
+        clear_button = QPushButton("Clear all facts")
+        clear_button.clicked.connect(self.clear_facts)
+        actions.addWidget(clear_button)
+        close_button = QPushButton("Close")
+        close_button.clicked.connect(self.accept)
+        actions.addWidget(close_button)
+        layout.addLayout(actions)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.fact_list.clear()
+        for fact in self.memory.personal_facts():
+            item = QListWidgetItem(f"{fact.category.title()}  —  {fact.fact}")
+            item.setData(Qt.ItemDataRole.UserRole, fact.id)
+            self.fact_list.addItem(item)
+
+    def add_fact(self) -> None:
+        category = self.category_input.text().strip()
+        fact = self.fact_input.text().strip()
+        if not category or not fact:
+            QMessageBox.information(self, "Memory", "Enter both a category and a fact.")
+            return
+        try:
+            self.memory.save_fact(category, fact)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Memory", str(exc))
+            return
+        self.category_input.clear()
+        self.fact_input.clear()
+        self.refresh()
+
+    def delete_selected(self) -> None:
+        item = self.fact_list.currentItem()
+        if item is None:
+            return
+        self.memory.delete_fact(item.data(Qt.ItemDataRole.UserRole))
+        self.refresh()
+
+    def clear_facts(self) -> None:
+        if QMessageBox.question(
+            self, "Clear saved facts", "Delete every saved personal fact?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.memory.clear_personal_facts()
+        self.refresh()
 
 
 class FloatingMascot(QWidget):
@@ -171,6 +305,10 @@ class ChatWindow(QMainWindow):
         self.runtime = runtime
         self.messages: list[ChatMessage] = runtime.memory.recent_messages()
         self._assistant_text = ""
+        self._last_assistant_text = ""
+        self._speech_thread: SpeechThread | None = None
+        self._speak_next_reply = False
+        self._wake_thread: WakeWordThread | None = None
         self._quit_requested = False
 
         self.setWindowTitle("LOUI — AI Assistant")
@@ -214,6 +352,24 @@ class ChatWindow(QMainWindow):
         self.hint_label.setObjectName("subtitle")
         footer.addWidget(self.hint_label)
         footer.addStretch()
+        self.provider_selector = QComboBox()
+        self.provider_selector.addItem("Automatic", "auto")
+        self.provider_selector.addItem("Online AI", "online")
+        self.provider_selector.addItem("Ollama (offline)", "offline")
+        self.provider_selector.setToolTip("Choose which AI provider handles new messages.")
+        footer.addWidget(self.provider_selector)
+        self.wake_button = QPushButton("Enable “LOUI” wake word")
+        self.wake_button.setCheckable(True)
+        self.wake_button.setToolTip("When enabled, LOUI continuously listens locally for its wake word. Audio is not saved or uploaded.")
+        self.wake_button.toggled.connect(self.toggle_wake_word)
+        footer.addWidget(self.wake_button)
+        self.speak_button = QPushButton("Speak reply")
+        self.speak_button.setEnabled(False)
+        self.speak_button.clicked.connect(self.toggle_speech)
+        footer.addWidget(self.speak_button)
+        self.memory_manager_button = QPushButton("Manage memories")
+        self.memory_manager_button.clicked.connect(self.open_memory_manager)
+        footer.addWidget(self.memory_manager_button)
         self.clear_memory_button = QPushButton("Clear memory")
         self.clear_memory_button.clicked.connect(self.clear_memory)
         footer.addWidget(self.clear_memory_button)
@@ -304,14 +460,32 @@ class ChatWindow(QMainWindow):
         self.input_box.clear()
         user_message = ChatMessage(role="user", content=text)
         self.messages.append(user_message)
+        memory_suggestion = suggest_memory_fact(text)
+        if memory_suggestion:
+            category, fact = memory_suggestion
+            answer = QMessageBox.question(
+                self,
+                "Save a LOUI memory?",
+                f"LOUI noticed something you explicitly asked it to remember:\\n\\n{fact}\\n\\nSave this on this computer?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                self.runtime.memory.save_fact(category, fact)
         self.runtime.memory.add_message(user_message)
         self._append_line("YOU", text)
         self._append_line("LOUI", "")
         self._assistant_text = ""
+        request_messages = list(self.messages)
+        request_messages.insert(0, ChatMessage(role="system", content=LOUI_PERSONALITY))
+        saved_context = self.runtime.memory.personal_context()
+        if saved_context:
+            request_messages.insert(1, ChatMessage(role="system", content=saved_context))
         request = IntelligenceRequest(
-            messages=tuple(self.messages),
+            messages=tuple(request_messages),
             tier="balanced",
             stream=True,
+            provider_override=self.provider_selector.currentData(),
         )
         self.send_button.setEnabled(False)
         self.status_label.setText("Thinking…")
@@ -350,12 +524,103 @@ class ChatWindow(QMainWindow):
             assistant_message = ChatMessage(role="assistant", content=self._assistant_text)
             self.messages.append(assistant_message)
             self.runtime.memory.add_message(assistant_message)
+            self._last_assistant_text = self._assistant_text.strip()
+            self.speak_button.setEnabled(bool(self._last_assistant_text))
             self.chat_view.moveCursor(QTextCursor.MoveOperation.End)
             self.chat_view.insertPlainText("\n\n")
         self.send_button.setEnabled(True)
+        if self._speak_next_reply and self._last_assistant_text:
+            self._speak_next_reply = False
+            self.speak_last_reply()
+        else:
+            self._speak_next_reply = False
         if self.status_label.text() != "Response failed":
             self.status_label.setText("Ready")
         self.input_box.setFocus()
+
+    def toggle_wake_word(self, enabled: bool) -> None:
+        if enabled:
+            self._wake_thread = WakeWordThread()
+            self._wake_thread.detected.connect(self._on_wake_word_detected)
+            self._wake_thread.command_received.connect(self._on_voice_command)
+            self._wake_thread.failed.connect(self._on_wake_word_failed)
+            self._wake_thread.finished.connect(self._on_wake_word_finished)
+            self.wake_button.setText("Listening for LOUI…")
+            self.status_label.setText("Wake word listening")
+            self._wake_thread.start()
+            return
+        if self._wake_thread is not None and self._wake_thread.isRunning():
+            self._wake_thread.stop_listening()
+        self.wake_button.setText("Enable “LOUI” wake word")
+        if self.status_label.text() == "Wake word listening":
+            self.status_label.setText("Ready")
+
+    def _on_wake_word_detected(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.status_label.setText("Listening for your command…")
+        self._append_line("VOICE", "I heard you. Listening for your command…")
+
+    def _on_voice_command(self, transcript: str) -> None:
+        """Send the locally transcribed utterance through the normal chat pipeline."""
+        if not self.wake_button.isChecked() or not transcript.strip():
+            return
+        self.input_box.setPlainText(transcript.strip())
+        self._speak_next_reply = True
+        self.status_label.setText("Command recognized")
+        self.send_message()
+
+    def _on_wake_word_failed(self, message: str) -> None:
+        self.wake_button.blockSignals(True)
+        self.wake_button.setChecked(False)
+        self.wake_button.blockSignals(False)
+        self.wake_button.setText("Enable “LOUI” wake word")
+        self.status_label.setText("Wake word unavailable")
+        QMessageBox.warning(
+            self,
+            "LOUI wake word",
+            f"Could not start local wake-word listening.\\n\\n{message}",
+        )
+
+    def _on_wake_word_finished(self) -> None:
+        if not self.wake_button.isChecked():
+            self.wake_button.setText("Enable “LOUI” wake word")
+            if self.status_label.text() == "Wake word listening":
+                self.status_label.setText("Ready")
+
+    def speak_last_reply(self) -> None:
+        """Speak the latest reply only after the user presses the button."""
+        if not self._last_assistant_text:
+            return
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            return
+        self.speak_button.setEnabled(True)
+        self.speak_button.setText("Stop speaking")
+        self._speech_thread = SpeechThread(self._last_assistant_text)
+        self._speech_thread.failed.connect(self._on_speech_failed)
+        self._speech_thread.finished.connect(self._on_speech_finished)
+        self._speech_thread.start()
+
+    def toggle_speech(self) -> None:
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.stop_speaking()
+            self.speak_button.setText("Stopping…")
+            self.speak_button.setEnabled(False)
+            return
+        self.speak_last_reply()
+
+    def _on_speech_failed(self, message: str) -> None:
+        self.status_label.setText(message)
+        self._append_line("VOICE", message)
+
+    def _on_speech_finished(self) -> None:
+        self.speak_button.setText("Speak reply")
+        self.speak_button.setEnabled(bool(self._last_assistant_text))
+
+    def open_memory_manager(self) -> None:
+        dialog = MemoryManagerDialog(self.runtime.memory, self)
+        dialog.exec()
 
     def clear_memory(self) -> None:
         answer = QMessageBox.question(
@@ -371,6 +636,8 @@ class ChatWindow(QMainWindow):
         self.messages.clear()
         self.chat_view.clear()
         self._assistant_text = ""
+        self._last_assistant_text = ""
+        self.speak_button.setEnabled(False)
 
     @staticmethod
     def _startup_file() -> Path | None:
@@ -435,6 +702,11 @@ class ChatWindow(QMainWindow):
         self._quit_requested = True
         self.mascot.hide()
         self.tray_icon.hide()
+        if self._wake_thread is not None and self._wake_thread.isRunning():
+            self._wake_thread.stop_listening()
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.stop_speaking()
+            self._speech_thread.wait(3000)
         self.worker.shutdown()
         QApplication.quit()
 
@@ -452,6 +724,11 @@ class ChatWindow(QMainWindow):
         self._quit_requested = True
         self.mascot.hide()
         self.tray_icon.hide()
+        if self._wake_thread is not None and self._wake_thread.isRunning():
+            self._wake_thread.stop_listening()
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.stop_speaking()
+            self._speech_thread.wait(3000)
         self.worker.shutdown()
         super().closeEvent(event)
         QApplication.quit()
