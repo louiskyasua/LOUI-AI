@@ -49,14 +49,19 @@ class RuntimeThread(QThread):
     def run(self) -> None:
         self.loop = asyncio.new_event_loop()
         asyncio.set_event_loop(self.loop)
-        self.runtime.start()
-        self.ready.emit()
         try:
+            # Start runtime tasks while this thread's asyncio loop is actually running.
+            self.loop.run_until_complete(self._start_runtime())
+            self.ready.emit()
             self.loop.run_forever()
         finally:
             self.loop.run_until_complete(self.runtime.stop())
             self.loop.close()
             self.loop = None
+
+    async def _start_runtime(self) -> None:
+        """Initialize runtime services from inside the active asyncio loop."""
+        self.runtime.start()
 
     async def request_approval(self, tool_name: str, arguments: dict, call_id: str) -> bool:
         loop = asyncio.get_running_loop()
