@@ -3,6 +3,8 @@ name: Build LOUI Windows app
 on:
   workflow_dispatch:
   push:
+    branches:
+      - "feature/desktop-app-launcher"
     tags:
       - "v*"
 
