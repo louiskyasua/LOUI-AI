@@ -1,4 +1,4 @@
-"""Read-only tools scoped to the LOUI project workspace."""
+"""Workspace-scoped project inspection and approval-gated file creation."""
 
 from __future__ import annotations
 
@@ -46,6 +46,39 @@ def register_workspace_tools(registry: ToolRegistry, workspace_root: Path) -> No
         if target.stat().st_size > 64_000:
             raise ValueError("File is too large for this read tool (64 KB limit).")
         return target.read_text(encoding="utf-8")[:20_000]
+    def create_file(args: dict[str, Any]) -> str:
+        target = _safe_path(root, args["path"])
+        if not target.parent.is_dir():
+            raise ValueError("The parent project folder must already exist.")
+        if target.exists():
+            raise FileExistsError("File already exists; LOUI will not overwrite it.")
+        content = args["content"]
+        if len(content.encode("utf-8")) > 32_000:
+            raise ValueError("New file content exceeds the 32 KB limit.")
+        # Exclusive creation prevents accidental overwrite and races.
+        with target.open("x", encoding="utf-8", newline="") as handle:
+            handle.write(content)
+        return f"Created {target.relative_to(root).as_posix()} ({len(content)} characters)."
+
+    registry.register(ToolSpec(
+        definition=ToolDefinition(
+            name="create_project_file",
+            description="Create a new UTF-8 text file inside the LOUI project. Never overwrites existing files and always requires user approval.",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "New project-relative file path."},
+                    "content": {"type": "string", "description": "Text to write (maximum 32 KB)."},
+                },
+                "required": ["path", "content"],
+                "additionalProperties": False,
+            },
+        ),
+        handler=create_file,
+        tier=PermissionTier.ELEVATED_CONFIRM,
+        target_paths=lambda args: (_safe_path(root, args["path"]),),
+    ))
+
 
     registry.register(ToolSpec(
         definition=ToolDefinition(
