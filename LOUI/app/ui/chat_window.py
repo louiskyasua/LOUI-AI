@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QThread, Signal, Qt
-from PySide6.QtGui import QTextCursor
+from PySide6.QtGui import QPixmap, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PySide6.QtSvgWidgets import QSvgWidget
 
 from app.intelligence.types import ChatMessage, IntelligenceChunk, IntelligenceRequest
 from app.runtime import LouiRuntime
@@ -121,10 +120,21 @@ class FloatingMascot(QWidget):
         )
         self._on_click = on_click
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setFixedSize(170, 255)
-        self.art = QSvgWidget(str(Path(__file__).parent / "assets" / "loui_mascot.svg"), self)
-        self.art.setGeometry(0, 0, 170, 255)
+        self.setFixedSize(170, 274)
+        self.art = QLabel(self)
+        self.art.setGeometry(0, 0, 170, 274)
+        self.art.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.art.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        mascot_path = Path(__file__).parent / "assets" / "loui_mascot.png"
+        pixmap = QPixmap(str(mascot_path))
+        if not pixmap.isNull():
+            self.art.setPixmap(
+                pixmap.scaled(
+                    self.art.size(),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
 
         screen = QApplication.primaryScreen()
         bounds = screen.availableGeometry() if screen else None
