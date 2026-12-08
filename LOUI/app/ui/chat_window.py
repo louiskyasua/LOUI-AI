@@ -687,6 +687,7 @@ class ChatWindow(QMainWindow):
         if self._wake_thread is not None and self._wake_thread.isRunning():
             self._wake_thread.stop_listening()
         if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.stop_speaking()
             self._speech_thread.wait(3000)
         self.worker.shutdown()
         QApplication.quit()
@@ -707,6 +708,9 @@ class ChatWindow(QMainWindow):
         self.tray_icon.hide()
         if self._wake_thread is not None and self._wake_thread.isRunning():
             self._wake_thread.stop_listening()
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.stop_speaking()
+            self._speech_thread.wait(3000)
         self.worker.shutdown()
         super().closeEvent(event)
         QApplication.quit()
