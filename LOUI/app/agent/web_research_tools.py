@@ -9,7 +9,7 @@ from urllib.request import Request, urlopen
 
 from app.agent.tools import ToolRegistry, ToolSpec
 from app.intelligence.types import ToolDefinition
-from app.security.permissions import PermissionTier
+from app.security.permissions import PermissionTier, wrap_untrusted_content
 
 Fetcher = Callable[[str], str]
 
