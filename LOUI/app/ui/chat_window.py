@@ -112,6 +112,23 @@ class RuntimeThread(QThread):
 
 
 
+class SpeechThread(QThread):
+    """Run text-to-speech away from the UI thread."""
+
+    failed = Signal(str)
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.text = text
+
+    def run(self) -> None:
+        try:
+            from app.voice.output import speak_text
+            speak_text(self.text)
+        except Exception as exc:
+            self.failed.emit(f"Voice output failed: {type(exc).__name__}. Check audio settings.")
+
+
 class FloatingMascot(QWidget):
     """Small always-on-top animated mascot; clicking it opens the chat."""
 
@@ -214,7 +231,7 @@ class ChatWindow(QMainWindow):
         self.hint_label.setObjectName("subtitle")
         footer.addWidget(self.hint_label)
         footer.addStretch()
-        self.clear_memory_button = QPushButton("Clear memory")
+        self.speak_button = QPushButton("Speak reply")\n        self.speak_button.setEnabled(False)\n        self.speak_button.clicked.connect(self.speak_last_reply)\n        footer.addWidget(self.speak_button)\n        self.clear_memory_button = QPushButton("Clear memory")
         self.clear_memory_button.clicked.connect(self.clear_memory)
         footer.addWidget(self.clear_memory_button)
         self.send_button = QPushButton("Send")
@@ -356,6 +373,27 @@ class ChatWindow(QMainWindow):
         if self.status_label.text() != "Response failed":
             self.status_label.setText("Ready")
         self.input_box.setFocus()
+
+    def speak_last_reply(self) -> None:
+        """Speak the latest reply only after the user presses the button."""
+        if not self._last_assistant_text:
+            return
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            return
+        self.speak_button.setEnabled(False)
+        self.speak_button.setText("Speaking…")
+        self._speech_thread = SpeechThread(self._last_assistant_text)
+        self._speech_thread.failed.connect(self._on_speech_failed)
+        self._speech_thread.finished.connect(self._on_speech_finished)
+        self._speech_thread.start()
+
+    def _on_speech_failed(self, message: str) -> None:
+        self.status_label.setText(message)
+        self._append_line("VOICE", message)
+
+    def _on_speech_finished(self) -> None:
+        self.speak_button.setText("Speak reply")
+        self.speak_button.setEnabled(bool(self._last_assistant_text))
 
     def clear_memory(self) -> None:
         answer = QMessageBox.question(
