@@ -6,6 +6,44 @@ from collections.abc import Callable
 from threading import Event
 from typing import Any
 
+# Prefer recognizable adult male Windows voices; never guess from voice order.
+_MALE_VOICE_NAMES = ("david", "mark", "guy", "ryan", "james", "george", "male")
+SPEECH_RATE = 165
+SPEECH_VOLUME = 0.95
+
+
+def _select_male_voice(engine: Any) -> None:
+    """Select an identifiable male voice, failing clearly rather than guessing."""
+    get_voices = getattr(engine, "getProperty", None)
+    set_property = getattr(engine, "setProperty", None)
+    if not callable(get_voices) or not callable(set_property):
+        raise RuntimeError("LOUI needs an identifiable adult male text-to-speech voice.")
+
+    voices = get_voices("voices") or []
+    male_voices = []
+    for voice in voices:
+        gender = str(getattr(voice, "gender", "") or "").lower()
+        name = str(getattr(voice, "name", "") or "").lower()
+        voice_id = str(getattr(voice, "id", "") or "")
+        is_male = "male" in gender or any(token in name for token in _MALE_VOICE_NAMES)
+        if is_male:
+            preference = next(
+                (index for index, token in enumerate(_MALE_VOICE_NAMES) if token in name),
+                len(_MALE_VOICE_NAMES),
+            )
+            male_voices.append((preference, voice_id))
+
+    if not male_voices:
+        raise RuntimeError(
+            "No identifiable adult male voice is installed. Add an English male voice "
+            "in Windows Settings > Time & language > Speech, then restart LOUI."
+        )
+
+    male_voices.sort(key=lambda item: item[0])
+    set_property("voice", male_voices[0][1])
+    set_property("rate", SPEECH_RATE)
+    set_property("volume", SPEECH_VOLUME)
+
 
 def speak_text(
     text: str,
@@ -13,7 +51,7 @@ def speak_text(
     engine_factory: Callable[[], Any] | None = None,
     stop_event: Event | None = None,
 ) -> None:
-    """Speak text and optionally allow a caller to interrupt playback."""
+    """Speak in a calm, slower adult male voice; optionally allow interruption."""
     message = text.strip()
     if not message:
         raise ValueError("There is no reply to speak.")
@@ -29,6 +67,7 @@ def speak_text(
 
     engine = engine_factory()
     try:
+        _select_male_voice(engine)
         engine.say(message)
         # pyttsx3's external-loop mode lets us poll the stop event frequently.
         if stop_event is not None and all(
