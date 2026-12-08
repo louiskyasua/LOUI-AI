@@ -150,3 +150,39 @@ async def test_model_override_does_not_trigger_cross_provider_fallback() -> None
             )
         )]
     assert offline.calls == 0
+
+
+@pytest.mark.asyncio
+async def test_explicit_ollama_selection_uses_local_provider_while_online() -> None:
+    online = FakeProvider("openai", [_chunk("openai", "cloud")])
+    offline = FakeProvider("ollama", [_chunk("ollama", "local chat")])
+    engine, _ = _engine(online, offline, is_online=True, prefer_online=True)
+
+    result = [chunk async for chunk in engine.stream_generate(
+        IntelligenceRequest(
+            messages=[ChatMessage(role="user", content="I'm bored, let's chat")],
+            provider_override="offline",
+        )
+    )]
+
+    assert [chunk.delta_text for chunk in result] == ["local chat"]
+    assert online.calls == 0
+    assert offline.calls == 1
+
+
+@pytest.mark.asyncio
+async def test_explicit_online_selection_uses_online_provider() -> None:
+    online = FakeProvider("openai", [_chunk("openai", "cloud")])
+    offline = FakeProvider("ollama", [_chunk("ollama", "local")])
+    engine, _ = _engine(online, offline, is_online=False, prefer_online=False)
+
+    result = [chunk async for chunk in engine.stream_generate(
+        IntelligenceRequest(
+            messages=[ChatMessage(role="user", content="Research this")],
+            provider_override="online",
+        )
+    )]
+
+    assert [chunk.delta_text for chunk in result] == ["cloud"]
+    assert online.calls == 1
+    assert offline.calls == 0
