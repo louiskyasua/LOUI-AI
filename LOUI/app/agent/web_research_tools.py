@@ -72,7 +72,7 @@ def register_web_research_tools(
                 f"URL: {item['url']}\n"
                 f"{item['snippet'].strip()}"
             )
-        return "\n\n".join(lines)
+        return wrap_untrusted_content("public_web_search", "\n\n".join(lines))
 
     registry.register(ToolSpec(
         definition=ToolDefinition(
