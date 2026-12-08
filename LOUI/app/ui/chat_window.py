@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
 
 from app.intelligence.types import ChatMessage, IntelligenceChunk, IntelligenceRequest
 from app.intelligence.personality import LOUI_PERSONALITY
+from app.memory.suggestions import suggest_memory_fact
 from app.runtime import LouiRuntime
 
 
@@ -456,6 +457,18 @@ class ChatWindow(QMainWindow):
         self.input_box.clear()
         user_message = ChatMessage(role="user", content=text)
         self.messages.append(user_message)
+        memory_suggestion = suggest_memory_fact(text)
+        if memory_suggestion:
+            category, fact = memory_suggestion
+            answer = QMessageBox.question(
+                self,
+                "Save a LOUI memory?",
+                f"LOUI noticed something you explicitly asked it to remember:\\n\\n{fact}\\n\\nSave this on this computer?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                self.runtime.memory.save_fact(category, fact)
         self.runtime.memory.add_message(user_message)
         self._append_line("YOU", text)
         self._append_line("LOUI", "")
