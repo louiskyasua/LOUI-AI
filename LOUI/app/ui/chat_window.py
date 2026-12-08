@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Sequence
-
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
@@ -61,7 +59,7 @@ class RuntimeThread(QThread):
                 self.chunk_received.emit(chunk)
         except Exception as exc:
             # Provider errors can contain endpoint details; keep the UI message concise.
-            self.request_failed.emit(f"{type(exc).__name__}: {exc}")
+            self.request_failed.emit(\n                f"{type(exc).__name__}. Check your OpenAI configuration or Ollama service."\n            )
         finally:
             self.request_finished.emit()
 
