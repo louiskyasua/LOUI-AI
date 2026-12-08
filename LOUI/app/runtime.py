@@ -11,6 +11,7 @@ from app.agent.tools import ToolExecutor, ToolRegistry
 from app.agent.workspace_tools import register_workspace_tools
 from app.agent.computer_file_tools import register_computer_file_tools
 from app.agent.desktop_tools import register_desktop_tools
+from app.agent.browser_tools import register_browser_tools
 from app.core.config import LouiConfig, load_config
 from app.core.connectivity import ConnectivityMonitor
 from app.core.events import EventBus
@@ -82,6 +83,7 @@ def create_runtime(
     register_workspace_tools(registry, paths.root)
     register_computer_file_tools(registry, Path.home())
     register_desktop_tools(registry)
+    register_browser_tools(registry)
     executor = ToolExecutor(
         registry,
         PermissionGuard(
