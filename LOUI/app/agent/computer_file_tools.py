@@ -144,3 +144,96 @@ def register_computer_file_tools(
         tier=PermissionTier.READ_ONLY,
         target_paths=lambda args: (_allowed_path(roots, args["path"]),),
     ))
+
+
+    def write_file(args: dict[str, Any]) -> str:
+        target = _allowed_path(roots, args["path"])
+        if target.exists() and not args.get("overwrite", False):
+            raise FileExistsError("File already exists. Set overwrite=true only when you intend to replace it.")
+        if target.exists() and not target.is_file():
+            raise ValueError("Only regular files can be written.")
+        if target.suffix.lower() not in _TEXT_SUFFIXES:
+            raise ValueError("Writing is limited to supported text/document file types.")
+        payload = args["content"]
+        if len(payload.encode("utf-8")) > 128_000:
+            raise ValueError("Content exceeds the 128 KB write limit.")
+        if not target.parent.is_dir():
+            raise ValueError("Parent folder must already exist.")
+        target.write_text(payload, encoding="utf-8")
+        return f"Saved {target} ({len(payload.encode('utf-8'))} bytes)."
+
+    def move_file(args: dict[str, Any]) -> str:
+        import shutil
+        source = _allowed_path(roots, args["source"])
+        destination = _allowed_path(roots, args["destination"])
+        if not source.is_file():
+            raise ValueError("Only existing regular files can be moved.")
+        if destination.exists():
+            raise FileExistsError("Destination already exists; refusing to overwrite.")
+        if not destination.parent.is_dir():
+            raise ValueError("Destination folder must already exist.")
+        shutil.move(str(source), str(destination))
+        return f"Moved file to {destination}."
+
+    def delete_file(args: dict[str, Any]) -> str:
+        target = _allowed_path(roots, args["path"])
+        if not target.is_file():
+            raise ValueError("Only existing regular files can be deleted.")
+        target.unlink()
+        return f"Deleted {target}."
+
+    registry.register(ToolSpec(
+        definition=ToolDefinition(
+            name="write_computer_file",
+            description="Create or edit a supported text file on an available local drive. Requires user approval. Parent folder must exist; overwrite must be explicitly true to replace an existing file.",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string"},
+                    "content": {"type": "string"},
+                    "overwrite": {"type": "boolean"},
+                },
+                "required": ["path", "content"],
+                "additionalProperties": False,
+            },
+        ),
+        handler=write_file,
+        tier=PermissionTier.ELEVATED_CONFIRM,
+        target_paths=lambda args: (_allowed_path(roots, args["path"]),),
+    ))
+    registry.register(ToolSpec(
+        definition=ToolDefinition(
+            name="move_computer_file",
+            description="Move a regular file between available local-drive folders. Requires user approval and refuses to overwrite.",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "source": {"type": "string"},
+                    "destination": {"type": "string"},
+                },
+                "required": ["source", "destination"],
+                "additionalProperties": False,
+            },
+        ),
+        handler=move_file,
+        tier=PermissionTier.ELEVATED_CONFIRM,
+        target_paths=lambda args: (
+            _allowed_path(roots, args["source"]),
+            _allowed_path(roots, args["destination"]),
+        ),
+    ))
+    registry.register(ToolSpec(
+        definition=ToolDefinition(
+            name="delete_computer_file",
+            description="Delete one regular file on an available local drive. Never deletes folders. Requires explicit user approval.",
+            parameters={
+                "type": "object",
+                "properties": {"path": {"type": "string"}},
+                "required": ["path"],
+                "additionalProperties": False,
+            },
+        ),
+        handler=delete_file,
+        tier=PermissionTier.ELEVATED_CONFIRM,
+        target_paths=lambda args: (_allowed_path(roots, args["path"]),),
+    ))
