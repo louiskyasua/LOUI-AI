@@ -10,6 +10,14 @@ class FakeSpeechEngine:
         self.spoken = []
         self.waited = False
         self.stopped = False
+        self.properties = {}
+        self.voices = [type("Voice", (), {"id": "male-david", "name": "Microsoft David Desktop", "gender": "male"})()]
+
+    def getProperty(self, name):
+        return self.voices if name == "voices" else self.properties.get(name)
+
+    def setProperty(self, name, value):
+        self.properties[name] = value
 
     def say(self, text):
         self.spoken.append(text)
@@ -73,3 +81,22 @@ def test_speak_text_can_be_stopped_before_playback_continues():
     assert engine.loop_started
     assert engine.loop_ended
     assert engine.stopped
+
+
+
+def test_speak_text_selects_calm_adult_male_voice():
+    engine = FakeSpeechEngine()
+
+    speak_text("Hello", engine_factory=lambda: engine)
+
+    assert engine.properties["voice"] == "male-david"
+    assert engine.properties["rate"] == 165
+    assert engine.properties["volume"] == 0.95
+
+
+def test_speak_text_refuses_to_guess_when_no_male_voice_is_available():
+    engine = FakeSpeechEngine()
+    engine.voices = [type("Voice", (), {"id": "voice-1", "name": "Unknown voice", "gender": "female"})()]
+
+    with pytest.raises(RuntimeError, match="No identifiable adult male voice"):
+        speak_text("Hello", engine_factory=lambda: engine)
