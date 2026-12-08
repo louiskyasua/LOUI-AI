@@ -2,21 +2,22 @@
 
 **Pronunciation:** “Louie”.
 
-LOUI is a Windows-focused hybrid online/offline AI assistant. It currently includes the provider-routing engine, OpenAI and Ollama integrations, security utilities, runtime composition, and a native desktop chat interface.
+LOUI is a Windows-focused hybrid online/offline AI assistant with a bounded agent loop and a native PySide6 desktop interface.
 
-## Current modules
+## Current capabilities
 
-- **Core:** configuration, connectivity monitoring, event bus, logging, project paths, resource monitoring and assistant state.
-- **Integrations:** OpenAI Responses API client and local Ollama client.
-- **Intelligence:** normalized provider types and online/offline routing with safe fallback.
-- **Runtime:** one factory that wires configuration, secrets, providers, connectivity and the assistant engine.
-- **Desktop UI:** PySide6 chat window with streamed replies and online/offline status.
-- **Security:** permission guard, audit logger, secret manager and sensitive-data redaction.
-- **Tests:** core, security, provider, engine and runtime tests.
+- **Intelligence:** OpenAI Responses API and local Ollama provider with online/offline routing.
+- **Agent loop:** bounded model → tool → model cycles with registered tools only.
+- **Project files:** list, read and create files inside the LOUI workspace.
+- **Computer files:** discover mounted local drives, browse folders and read supported UTF-8 text/code files.
+- **File changes:** create/edit supported text files, move individual files and delete individual files across available drives, with a separate desktop confirmation for each action.
+- **Safety:** protected Windows/application/credential folders are excluded; file writes are limited to 128 KB; destination folders must already exist; overwrite is opt-in; move refuses to overwrite; deletion never removes folders.
+- **Audit:** tool execution decisions and outcomes are recorded.
+- **Desktop UI:** streamed replies, tool status notices and Yes/No permission prompts.
 
 ## Run the desktop app
 
-From the `LOUI` directory, with the project dependencies installed:
+From the `LOUI` directory, with dependencies installed:
 
 ```powershell
 python -m app.main
@@ -26,6 +27,10 @@ Configure an OpenAI API key in the local `.env` file as `OPENAI_API_KEY=...`, or
 
 ## Current limitations
 
-The chat interface streams provider text, but conversation history is currently held in memory only. Model tool calls are displayed as requests and are not executed. Voice, vision, desktop automation and persistent memory workflows are not yet connected to the chat interface.
+- File content reading/writing currently supports selected text and code formats, not arbitrary binary documents or media.
+- Local-drive discovery is limited to mounted drive roots visible to the Windows user running LOUI.
+- LOUI does not have unrestricted shell access, administrator access, or permission to modify Windows system/security areas.
+- Voice, vision, browser/computer automation and persistent memory workflows are not yet connected to the desktop chat.
+- Conversation history is currently held in memory only.
 
-See the repository-root README for environment setup and test commands.
+Every elevated file action requires approval in the desktop UI. Declining or not responding to a prompt cancels that action.
