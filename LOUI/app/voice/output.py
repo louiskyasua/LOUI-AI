@@ -27,7 +27,7 @@ def _select_male_voice(engine: Any) -> None:
         gender = str(getattr(voice, "gender", "") or "").lower()
         name = str(getattr(voice, "name", "") or "").lower()
         voice_id = str(getattr(voice, "id", "") or "")
-        is_male = "male" in gender or any(token in name for token in _MALE_VOICE_NAMES)
+        is_male = gender in {"male", "masculine"} or any(token in name for token in _MALE_VOICE_NAMES)
         if is_male:
             preference = next(
                 (index for index, token in enumerate(_MALE_VOICE_NAMES) if token in name),
@@ -77,7 +77,7 @@ def speak_text(
     try:
         _select_male_voice(engine)
         for index, segment in enumerate(segments):
-            if stop_event is not None and stop_event.is_set():
+            if index > 0 and stop_event is not None and stop_event.is_set():
                 break
             engine.say(segment)
             if interruptible:
