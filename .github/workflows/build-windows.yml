@@ -1,0 +1,47 @@
+name: Build LOUI Windows app
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: LOUI
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install application and packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller pillow
+
+      - name: Create mascot application icon
+        run: |
+          python -c "from PIL import Image; Image.open('app/ui/assets/loui_mascot.png').convert('RGBA').save('loui.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+
+      - name: Build Windows executable
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name LOUI --icon loui.ico --add-data "app/ui/assets;app/ui/assets" app/main.py
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOUI-Windows-x64
+          path: LOUI/dist/LOUI/
+          if-no-files-found: error
+          retention-days: 14
