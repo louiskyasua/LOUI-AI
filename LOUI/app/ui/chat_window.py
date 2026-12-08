@@ -358,9 +358,9 @@ class ChatWindow(QMainWindow):
                 interpreter = pythonw if pythonw.exists() else Path(sys.executable)
                 app_dir = Path(__file__).resolve().parents[2]
                 startup.write_text(
-                    "@echo off\\r\\n"
-                    f'cd /d "{app_dir}"\\r\\n'
-                    f'start "" "{interpreter}" -m app.main\\r\\n',
+                    "@echo off\r\n"
+                    f'cd /d "{app_dir}"\r\n'
+                    f'start "" "{interpreter}" -m app.main\r\n',
                     encoding="utf-8",
                 )
             elif startup.exists():
