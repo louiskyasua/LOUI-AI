@@ -164,7 +164,7 @@ class ChatWindow(QMainWindow):
     def __init__(self, runtime: LouiRuntime) -> None:
         super().__init__()
         self.runtime = runtime
-        self.messages: list[ChatMessage] = []
+        self.messages: list[ChatMessage] = runtime.memory.recent_messages()
         self._assistant_text = ""
         self._quit_requested = False
 
@@ -194,6 +194,8 @@ class ChatWindow(QMainWindow):
         self.chat_view.setObjectName("chatView")
         self.chat_view.setOpenExternalLinks(True)
         self.chat_view.setPlaceholderText("Your conversation will appear here.")
+        for saved_message in self.messages:
+            self._append_line("YOU" if saved_message.role == "user" else "LOUI", saved_message.content)
         layout.addWidget(self.chat_view, 1)
 
         self.input_box = QTextEdit()
@@ -207,6 +209,9 @@ class ChatWindow(QMainWindow):
         self.hint_label.setObjectName("subtitle")
         footer.addWidget(self.hint_label)
         footer.addStretch()
+        self.clear_memory_button = QPushButton("Clear memory")
+        self.clear_memory_button.clicked.connect(self.clear_memory)
+        footer.addWidget(self.clear_memory_button)
         self.send_button = QPushButton("Send")
         self.send_button.setObjectName("sendButton")
         self.send_button.setDefault(True)
@@ -292,7 +297,9 @@ class ChatWindow(QMainWindow):
             return
 
         self.input_box.clear()
-        self.messages.append(ChatMessage(role="user", content=text))
+        user_message = ChatMessage(role="user", content=text)
+        self.messages.append(user_message)
+        self.runtime.memory.add_message(user_message)
         self._append_line("YOU", text)
         self._append_line("LOUI", "")
         self._assistant_text = ""
@@ -335,13 +342,30 @@ class ChatWindow(QMainWindow):
 
     def _on_finished(self) -> None:
         if self._assistant_text:
-            self.messages.append(ChatMessage(role="assistant", content=self._assistant_text))
+            assistant_message = ChatMessage(role="assistant", content=self._assistant_text)
+            self.messages.append(assistant_message)
+            self.runtime.memory.add_message(assistant_message)
             self.chat_view.moveCursor(QTextCursor.MoveOperation.End)
             self.chat_view.insertPlainText("\n\n")
         self.send_button.setEnabled(True)
         if self.status_label.text() != "Response failed":
             self.status_label.setText("Ready")
         self.input_box.setFocus()
+
+    def clear_memory(self) -> None:
+        answer = QMessageBox.question(
+            self,
+            "Clear LOUI memory",
+            "Delete LOUI's locally saved conversation history on this computer?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self.runtime.memory.clear()
+        self.messages.clear()
+        self.chat_view.clear()
+        self._assistant_text = ""
 
     @staticmethod
     def _startup_file() -> Path | None:
