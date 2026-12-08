@@ -12,6 +12,7 @@ LOUI is a Windows-focused hybrid online/offline AI assistant with a bounded agen
 - **Computer files:** discover mounted local drives, browse folders and read supported UTF-8 text/code files.
 - **File changes:** create/edit supported text files, move individual files and delete individual files across available drives, with a separate desktop confirmation for each action.
 - **Background desktop:** Windows system-tray menu, close-to-tray behavior, floating always-on-top animated anime football mascot, and optional launch-at-sign-in.
+- **Persistent memory:** recent user/assistant chat turns are saved locally in `data/memory/loui.db` and restored when LOUI restarts. Use **Clear memory** in the chat window to erase this history.
 - **Safety:** protected Windows/application/credential folders are excluded; file writes are limited to 128 KB; destination folders must already exist; overwrite is opt-in; move refuses to overwrite; deletion never removes folders.
 - **Audit:** tool execution decisions and outcomes are recorded.
 
@@ -34,7 +35,7 @@ Configure an OpenAI API key in the local `.env` file as `OPENAI_API_KEY=...`, or
 - File content reading/writing supports selected text and code formats, not arbitrary binary documents or media.
 - Local-drive discovery is limited to mounted drive roots visible to the Windows user running LOUI.
 - LOUI does not have unrestricted shell access, administrator access, or permission to modify Windows system/security areas.
-- Voice, vision, browser automation and persistent memory workflows are not yet connected to the desktop chat.
-- Conversation history is currently held in memory only.
+- Voice activation, vision, browser automation and background task scheduling are not yet connected to the desktop chat.
+- Memory currently stores recent conversation turns locally; semantic recall and editable long-term facts are future work.
 
 Every elevated file action requires approval in the desktop UI. Declining or not responding to a prompt cancels that action.
