@@ -165,6 +165,10 @@ class ResourceGovernor:
                 if inspect.isawaitable(res):
                     await res
             except Exception as exc:
+                # Keep tracking the model if unloading failed; otherwise the
+                # governor could mistakenly approve another model load.
+                with self._lock:
+                    self._slots.setdefault(slot_id, slot)
                 _logger.warning("Failed unloading slot '%s': %s", slot_id, exc)
                 return False
         _logger.info("Unloaded local AI slot '%s' (%s)", slot_id, slot.model_name)
