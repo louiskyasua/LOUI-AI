@@ -14,6 +14,7 @@ from app.agent.desktop_tools import register_desktop_tools
 from app.agent.system_tools import register_system_tools
 from app.agent.browser_tools import register_browser_tools
 from app.agent.web_research_tools import register_web_research_tools
+from app.agent.page_read_tools import register_page_read_tools
 from app.core.config import LouiConfig, load_config
 from app.core.connectivity import ConnectivityMonitor
 from app.core.events import EventBus
@@ -88,6 +89,7 @@ def create_runtime(
     register_system_tools(registry)
     register_browser_tools(registry)
     register_web_research_tools(registry)
+    register_page_read_tools(registry)
     executor = ToolExecutor(
         registry,
         PermissionGuard(
