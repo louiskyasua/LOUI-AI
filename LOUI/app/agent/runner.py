@@ -79,7 +79,7 @@ class AgentRunner:
 
             for call in tool_calls:
                 approved = False
-                if self._approval_handler is not None:
+                if self._approval_handler is not None and self._executor.requires_confirmation(call.name):
                     approval = self._approval_handler(
                         call.name, call.arguments, call.call_id
                     )
