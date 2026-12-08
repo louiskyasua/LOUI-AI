@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="420" height="560" viewBox="0 0 420 560">
+<defs>
+ <linearGradient id="hair" x2="1" y2="1"><stop stop-color="#182b59"/><stop offset=".55" stop-color="#071225"/><stop offset="1" stop-color="#00d9ff"/></linearGradient>
+ <linearGradient id="shirt" x2="0" y2="1"><stop stop-color="#142b50"/><stop offset="1" stop-color="#050b19"/></linearGradient>
+ <linearGradient id="skin" x2="0" y2="1"><stop stop-color="#c9825f"/><stop offset="1" stop-color="#8d4d3d"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<ellipse cx="210" cy="520" rx="132" ry="18" fill="#00cfff" opacity=".18"/>
+<circle cx="210" cy="185" r="145" fill="#00aaff" opacity=".08" filter="url(#glow)"/>
+<!-- torso -->
+<path d="M95 530 Q105 365 132 300 Q158 270 210 268 Q264 270 288 300 Q315 370 327 530Z" fill="url(#shirt)" stroke="#00cfff" stroke-width="5"/>
+<path d="M135 310 L175 355 L210 332 L245 355 L286 310" fill="none" stroke="#00dfff" stroke-width="8"/>
+<path d="M170 278 L210 340 L250 278" fill="#0a1830" stroke="#1c8fca" stroke-width="3"/>
+<!-- neck -->
+<path d="M178 245 L178 292 Q210 315 242 292 L242 245Z" fill="url(#skin)"/>
+<!-- ears and face -->
+<ellipse cx="125" cy="178" rx="20" ry="31" fill="#a85e48"/><ellipse cx="295" cy="178" rx="20" ry="31" fill="#a85e48"/>
+<path d="M133 110 Q210 58 287 110 L278 218 Q263 274 210 283 Q157 274 142 218Z" fill="url(#skin)" stroke="#5b3440" stroke-width="3"/>
+<!-- hair silhouette -->
+<path d="M125 171 L94 129 L128 135 L106 83 L151 105 L147 48 L184 87 L205 27 L225 82 L265 43 L264 101 L315 78 L289 130 L318 151 L291 174 L280 127 Q247 102 213 111 Q174 101 143 133Z" fill="url(#hair)" stroke="#00bfff" stroke-width="5"/>
+<path d="M151 96 L176 118 L185 73 M211 39 L216 112 M264 62 L245 116 M300 102 L267 129" stroke="#16dfff" stroke-width="7" fill="none"/>
+<!-- eyes -->
+<path d="M151 173 Q174 150 198 174 Q176 197 151 173Z" fill="#eafaff"/><path d="M222 174 Q247 150 270 173 Q247 197 222 174Z" fill="#eafaff"/>
+<ellipse cx="177" cy="174" rx="10" ry="15" fill="#008dcb"/><ellipse cx="247" cy="174" rx="10" ry="15" fill="#008dcb"/>
+<circle cx="180" cy="170" r="4" fill="#071225"/><circle cx="250" cy="170" r="4" fill="#071225"/>
+<path d="M148 154 Q174 139 198 157 M222 157 Q248 139 273 154" fill="none" stroke="#111a2e" stroke-width="9" stroke-linecap="round"/>
+<path d="M185 225 Q211 245 237 224" fill="none" stroke="#512c35" stroke-width="5" stroke-linecap="round"/>
+<!-- jersey crest and number -->
+<path d="M145 354 L160 340 L175 354 L160 370Z" fill="#00dfff"/><path d="M260 341 L273 354 L260 367 L247 354Z" fill="#00dfff"/>
+<text x="210" y="438" text-anchor="middle" font-family="Arial,sans-serif" font-size="78" font-weight="900" fill="#00dcff" filter="url(#glow)">10</text>
+<text x="210" y="478" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" letter-spacing="5" font-weight="bold" fill="#dffaff">LOUI</text>
+<!-- soccer ball -->
+<g transform="translate(318 478)"><circle r="49" fill="#e9f8ff" stroke="#00dfff" stroke-width="6"/><path d="M-13 -18 L12 -18 L25 4 L0 26 L-25 4Z" fill="#08172b"/><path d="M-13 -18 L-35 -32 M12 -18 L34 -31 M-25 4 L-44 17 M25 4 L44 17 M0 26 L0 47" stroke="#08172b" stroke-width="5" fill="none"/></g>
+</svg>
