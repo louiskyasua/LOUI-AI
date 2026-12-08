@@ -29,5 +29,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install pytest pytest-asyncio pydantic pydantic-settings PyYAML python-dotenv keyring psutil httpx openai
 
+      - name: Compile all application modules
+        run: python -m compileall -q app
+
       - name: Run core tests
         run: python -m pytest -q
