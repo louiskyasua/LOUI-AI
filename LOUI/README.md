@@ -2,19 +2,30 @@
 
 **Pronunciation:** “Louie”.
 
-LOUI is a Windows-focused hybrid online/offline AI assistant. The repository contains an initial implementation of its core infrastructure, provider integrations, security utilities, configuration and tests.
+LOUI is a Windows-focused hybrid online/offline AI assistant. It currently includes the provider-routing engine, OpenAI and Ollama integrations, security utilities, runtime composition, and a native desktop chat interface.
 
 ## Current modules
 
-- **Core:** configuration loading, connectivity monitoring, event bus, logging, project paths, resource monitoring and assistant state.
-- **Integrations:** OpenAI API client and local Ollama client.
-- **Intelligence:** shared types for assistant/provider interactions.
+- **Core:** configuration, connectivity monitoring, event bus, logging, project paths, resource monitoring and assistant state.
+- **Integrations:** OpenAI Responses API client and local Ollama client.
+- **Intelligence:** normalized provider types and online/offline routing with safe fallback.
+- **Runtime:** one factory that wires configuration, secrets, providers, connectivity and the assistant engine.
+- **Desktop UI:** PySide6 chat window with streamed replies and online/offline status.
 - **Security:** permission guard, audit logger, secret manager and sensitive-data redaction.
-- **Configuration:** application defaults and model definitions.
-- **Tests:** core and security behavior.
+- **Tests:** core, security, provider, engine and runtime tests.
 
-## Development status
+## Run the desktop app
 
-This is an actively developed project. Not every planned capability (including the complete desktop interface, voice, vision, automation and persistent memory workflows) is implemented yet.
+From the `LOUI` directory, with the project dependencies installed:
 
-See the repository-root README for setup and test commands.
+```powershell
+python -m app.main
+```
+
+Configure an OpenAI API key in the local `.env` file as `OPENAI_API_KEY=...`, or configure and run Ollama for local responses. Never commit your `.env` file.
+
+## Current limitations
+
+The chat interface streams provider text, but conversation history is currently held in memory only. Model tool calls are displayed as requests and are not executed. Voice, vision, desktop automation and persistent memory workflows are not yet connected to the chat interface.
+
+See the repository-root README for environment setup and test commands.
