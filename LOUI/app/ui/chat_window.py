@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import itertools
+import os
+import sys
 from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QThread, Signal, Qt
 from PySide6.QtGui import QTextCursor
@@ -241,6 +243,10 @@ class ChatWindow(QMainWindow):
         show_action.triggered.connect(self.showNormal)
         self.mascot_action = tray_menu.addAction("Hide floating mascot")
         self.mascot_action.triggered.connect(self._toggle_mascot)
+        self.startup_action = tray_menu.addAction("Launch at Windows sign-in")
+        self.startup_action.setCheckable(True)
+        self.startup_action.setChecked(self._startup_enabled())
+        self.startup_action.toggled.connect(self._set_startup)
         tray_menu.addSeparator()
         quit_action = tray_menu.addAction("Quit LOUI")
         quit_action.triggered.connect(self.quit_app)
@@ -326,6 +332,48 @@ class ChatWindow(QMainWindow):
             self.status_label.setText("Ready")
         self.input_box.setFocus()
 
+    @staticmethod
+    def _startup_file() -> Path | None:
+        if os.name != "nt" or not os.environ.get("APPDATA"):
+            return None
+        return (
+            Path(os.environ["APPDATA"])
+            / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+            / "Startup" / "LOUI Background.bat"
+        )
+
+    def _startup_enabled(self) -> bool:
+        startup = self._startup_file()
+        return bool(startup and startup.exists())
+
+    def _set_startup(self, enabled: bool) -> None:
+        startup = self._startup_file()
+        if startup is None:
+            self.startup_action.setChecked(False)
+            return
+        try:
+            if enabled:
+                startup.parent.mkdir(parents=True, exist_ok=True)
+                pythonw = Path(sys.executable).with_name("pythonw.exe")
+                interpreter = pythonw if pythonw.exists() else Path(sys.executable)
+                app_dir = Path(__file__).resolve().parents[2]
+                startup.write_text(
+                    "@echo off\\r\\n"
+                    f'cd /d "{app_dir}"\\r\\n'
+                    f'start "" "{interpreter}" -m app.main\\r\\n',
+                    encoding="utf-8",
+                )
+            elif startup.exists():
+                startup.unlink()
+        except OSError as exc:
+            QMessageBox.warning(
+                self, "LOUI startup setting",
+                f"Could not update the Windows sign-in setting: {exc}",
+            )
+            self.startup_action.blockSignals(True)
+            self.startup_action.setChecked(self._startup_enabled())
+            self.startup_action.blockSignals(False)
+
     def _toggle_mascot(self) -> None:
         if self.mascot.isVisible():
             self.mascot.hide()
@@ -361,10 +409,12 @@ class ChatWindow(QMainWindow):
                 2500,
             )
             return
+        self._quit_requested = True
         self.mascot.hide()
         self.tray_icon.hide()
         self.worker.shutdown()
         super().closeEvent(event)
+        QApplication.quit()
 
 
 def run_desktop(runtime: LouiRuntime) -> int:
