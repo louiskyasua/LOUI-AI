@@ -70,3 +70,23 @@ async def test_computer_tools_reject_binary_files(tmp_path):
         ToolCall("pc-binary", "read_computer_file", {"path": "photo.png"})
     )
     assert result.status == "failed"
+
+@pytest.mark.asyncio
+async def test_computer_tools_can_read_an_explicitly_allowed_secondary_drive(tmp_path):
+    home = tmp_path / "home"
+    drive = tmp_path / "secondary"
+    home.mkdir()
+    drive.mkdir()
+    (drive / "project.txt").write_text("Secondary drive content", encoding="utf-8")
+    registry = ToolRegistry()
+    register_computer_file_tools(registry, home, allowed_roots=(home, drive))
+    executor = ToolExecutor(
+        registry, PermissionGuard(home), AuditLogger(tmp_path / "logs")
+    )
+
+    result = await executor.execute(
+        ToolCall("pc-secondary", "read_computer_file", {"path": str(drive / "project.txt")})
+    )
+
+    assert result.status == "completed"
+    assert result.output == "Secondary drive content"
