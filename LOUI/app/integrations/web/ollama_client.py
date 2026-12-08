@@ -198,6 +198,16 @@ class OllamaProvider(BaseIntelligenceProvider):
                 entry["images"] = list(msg.image_base64)
             if msg.role == "tool" and msg.name:
                 entry["tool_name"] = msg.name
+            if msg.tool_calls:
+                entry["tool_calls"] = [
+                    {
+                        "function": {
+                            "name": call.name,
+                            "arguments": call.arguments,
+                        }
+                    }
+                    for call in msg.tool_calls
+                ]
             msgs.append(entry)
         return msgs
 
