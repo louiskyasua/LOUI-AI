@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.intelligence.types import ChatMessage, IntelligenceChunk, IntelligenceRequest
+from app.intelligence.personality import LOUI_PERSONALITY
 from app.runtime import LouiRuntime
 
 
@@ -460,9 +461,10 @@ class ChatWindow(QMainWindow):
         self._append_line("LOUI", "")
         self._assistant_text = ""
         request_messages = list(self.messages)
+        request_messages.insert(0, ChatMessage(role="system", content=LOUI_PERSONALITY))
         saved_context = self.runtime.memory.personal_context()
         if saved_context:
-            request_messages.insert(0, ChatMessage(role="system", content=saved_context))
+            request_messages.insert(1, ChatMessage(role="system", content=saved_context))
         request = IntelligenceRequest(
             messages=tuple(request_messages),
             tier="balanced",
