@@ -81,6 +81,11 @@ class ToolExecutor:
         self._guard = permission_guard
         self._audit = audit_logger
 
+    def requires_confirmation(self, tool_name: str) -> bool:
+        """Return whether a registered tool is classified as elevated."""
+        spec = self._registry.get(tool_name)
+        return spec is not None and spec.tier == PermissionTier.ELEVATED_CONFIRM
+
     async def execute(
         self,
         call: ToolCall,
