@@ -11,6 +11,7 @@ from app.agent.tools import ToolExecutor, ToolRegistry
 from app.agent.workspace_tools import register_workspace_tools
 from app.agent.computer_file_tools import register_computer_file_tools
 from app.agent.desktop_tools import register_desktop_tools
+from app.agent.desktop_control_tools import register_desktop_control_tools
 from app.agent.system_tools import register_system_tools
 from app.agent.browser_tools import register_browser_tools
 from app.agent.web_research_tools import register_web_research_tools
@@ -86,6 +87,7 @@ def create_runtime(
     register_workspace_tools(registry, paths.root)
     register_computer_file_tools(registry, Path.home())
     register_desktop_tools(registry)
+    register_desktop_control_tools(registry, Path.home())
     register_system_tools(registry)
     register_browser_tools(registry)
     register_web_research_tools(registry)
