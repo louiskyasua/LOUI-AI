@@ -45,11 +45,12 @@ class AgentRunner:
         """Stream model output and execute approved, registered tool requests."""
         messages = list(request.messages)
         previous_response_id = request.previous_response_id
+        continuation_messages: list[ChatMessage] = []
 
         for step in range(self._max_steps):
             current = replace(
                 request,
-                messages=tuple(messages),
+                messages=(tuple(continuation_messages) if previous_response_id else tuple(messages)),
                 tools=self._tool_definitions,
                 previous_response_id=previous_response_id,
             )
@@ -96,12 +97,14 @@ class AgentRunner:
                     "output": result.output,
                     "reason": result.reason,
                 }
-                messages.append(ChatMessage(
+                tool_message = ChatMessage(
                     role="tool",
                     content=json.dumps(output, ensure_ascii=False),
                     tool_call_id=call.call_id,
                     name=call.name,
-                ))
+                )
+                messages.append(tool_message)
+                continuation_messages.append(tool_message)
                 yield IntelligenceChunk(
                     provider="loui_agent",
                     model_id="tool_executor",
