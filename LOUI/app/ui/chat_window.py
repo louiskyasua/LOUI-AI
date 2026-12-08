@@ -15,6 +15,9 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QComboBox,
+    QDialog,
+    QLineEdit,
+    QListWidget,
     QPushButton,
     QMessageBox,
     QMenu,
@@ -128,6 +131,82 @@ class SpeechThread(QThread):
             speak_text(self.text)
         except Exception as exc:
             self.failed.emit(f"Voice output failed: {type(exc).__name__}. Check audio settings.")
+
+
+class MemoryManagerDialog(QDialog):
+    """Review, add, and remove user-approved local memory facts."""
+
+    def __init__(self, memory, parent=None) -> None:
+        super().__init__(parent)
+        self.memory = memory
+        self.setWindowTitle("LOUI Memory Manager")
+        self.resize(620, 440)
+        layout = QVBoxLayout(self)
+        intro = QLabel("These facts are saved on this computer and shared with Online AI and Ollama.")
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        self.fact_list = QListWidget()
+        layout.addWidget(self.fact_list, 1)
+        self.category_input = QLineEdit()
+        self.category_input.setPlaceholderText("Category (e.g. preferences, projects)")
+        layout.addWidget(self.category_input)
+        self.fact_input = QLineEdit()
+        self.fact_input.setPlaceholderText("Fact to remember")
+        layout.addWidget(self.fact_input)
+        actions = QHBoxLayout()
+        add_button = QPushButton("Save fact")
+        add_button.clicked.connect(self.add_fact)
+        actions.addWidget(add_button)
+        delete_button = QPushButton("Delete selected")
+        delete_button.clicked.connect(self.delete_selected)
+        actions.addWidget(delete_button)
+        clear_button = QPushButton("Clear all facts")
+        clear_button.clicked.connect(self.clear_facts)
+        actions.addWidget(clear_button)
+        close_button = QPushButton("Close")
+        close_button.clicked.connect(self.accept)
+        actions.addWidget(close_button)
+        layout.addLayout(actions)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.fact_list.clear()
+        for fact in self.memory.personal_facts():
+            item = QListWidgetItem(f"{fact.category.title()}  —  {fact.fact}")
+            item.setData(Qt.ItemDataRole.UserRole, fact.id)
+            self.fact_list.addItem(item)
+
+    def add_fact(self) -> None:
+        category = self.category_input.text().strip()
+        fact = self.fact_input.text().strip()
+        if not category or not fact:
+            QMessageBox.information(self, "Memory", "Enter both a category and a fact.")
+            return
+        try:
+            self.memory.save_fact(category, fact)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Memory", str(exc))
+            return
+        self.category_input.clear()
+        self.fact_input.clear()
+        self.refresh()
+
+    def delete_selected(self) -> None:
+        item = self.fact_list.currentItem()
+        if item is None:
+            return
+        self.memory.delete_fact(item.data(Qt.ItemDataRole.UserRole))
+        self.refresh()
+
+    def clear_facts(self) -> None:
+        if QMessageBox.question(
+            self, "Clear saved facts", "Delete every saved personal fact?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        ) != QMessageBox.StandardButton.Yes:
+            return
+        self.memory.clear_personal_facts()
+        self.refresh()
 
 
 class FloatingMascot(QWidget):
@@ -244,6 +323,9 @@ class ChatWindow(QMainWindow):
         self.speak_button.setEnabled(False)
         self.speak_button.clicked.connect(self.speak_last_reply)
         footer.addWidget(self.speak_button)
+        self.memory_manager_button = QPushButton("Manage memories")
+        self.memory_manager_button.clicked.connect(self.open_memory_manager)
+        footer.addWidget(self.memory_manager_button)
         self.clear_memory_button = QPushButton("Clear memory")
         self.clear_memory_button.clicked.connect(self.clear_memory)
         footer.addWidget(self.clear_memory_button)
@@ -414,6 +496,10 @@ class ChatWindow(QMainWindow):
     def _on_speech_finished(self) -> None:
         self.speak_button.setText("Speak reply")
         self.speak_button.setEnabled(bool(self._last_assistant_text))
+
+    def open_memory_manager(self) -> None:
+        dialog = MemoryManagerDialog(self.runtime.memory, self)
+        dialog.exec()
 
     def clear_memory(self) -> None:
         answer = QMessageBox.question(
