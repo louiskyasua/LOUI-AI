@@ -134,6 +134,31 @@ class SpeechThread(QThread):
             self.failed.emit(f"Voice output failed: {type(exc).__name__}. Check audio settings.")
 
 
+class WakeWordThread(QThread):
+    """Run the local microphone wake-word listener outside the UI thread."""
+
+    detected = Signal()
+    failed = Signal(str)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._listener = None
+
+    def run(self) -> None:
+        try:
+            from app.voice.wake_word import WakeWordListener
+            self._listener = WakeWordListener()
+            self._listener.listen(self.detected.emit)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+    def stop_listening(self) -> None:
+        if self._listener is not None:
+            self._listener.stop()
+        self.requestInterruption()
+        self.wait(4000)
+
+
 class MemoryManagerDialog(QDialog):
     """Review, add, and remove user-approved local memory facts."""
 
@@ -271,6 +296,7 @@ class ChatWindow(QMainWindow):
         self._assistant_text = ""
         self._last_assistant_text = ""
         self._speech_thread: SpeechThread | None = None
+        self._wake_thread: WakeWordThread | None = None
         self._quit_requested = False
 
         self.setWindowTitle("LOUI — AI Assistant")
@@ -320,6 +346,11 @@ class ChatWindow(QMainWindow):
         self.provider_selector.addItem("Ollama (offline)", "offline")
         self.provider_selector.setToolTip("Choose which AI provider handles new messages.")
         footer.addWidget(self.provider_selector)
+        self.wake_button = QPushButton("Enable “LOUI” wake word")
+        self.wake_button.setCheckable(True)
+        self.wake_button.setToolTip("When enabled, LOUI continuously listens locally for its wake word. Audio is not saved or uploaded.")
+        self.wake_button.toggled.connect(self.toggle_wake_word)
+        footer.addWidget(self.wake_button)
         self.speak_button = QPushButton("Speak reply")
         self.speak_button.setEnabled(False)
         self.speak_button.clicked.connect(self.speak_last_reply)
@@ -477,6 +508,47 @@ class ChatWindow(QMainWindow):
             self.status_label.setText("Ready")
         self.input_box.setFocus()
 
+    def toggle_wake_word(self, enabled: bool) -> None:
+        if enabled:
+            self._wake_thread = WakeWordThread()
+            self._wake_thread.detected.connect(self._on_wake_word_detected)
+            self._wake_thread.failed.connect(self._on_wake_word_failed)
+            self._wake_thread.finished.connect(self._on_wake_word_finished)
+            self.wake_button.setText("Listening for LOUI…")
+            self.status_label.setText("Wake word listening")
+            self._wake_thread.start()
+            return
+        if self._wake_thread is not None and self._wake_thread.isRunning():
+            self._wake_thread.stop_listening()
+        self.wake_button.setText("Enable “LOUI” wake word")
+        if self.status_label.text() == "Wake word listening":
+            self.status_label.setText("Ready")
+
+    def _on_wake_word_detected(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+        self.status_label.setText("I heard LOUI")
+        self._append_line("VOICE", "I heard you. What can I do?")
+
+    def _on_wake_word_failed(self, message: str) -> None:
+        self.wake_button.blockSignals(True)
+        self.wake_button.setChecked(False)
+        self.wake_button.blockSignals(False)
+        self.wake_button.setText("Enable “LOUI” wake word")
+        self.status_label.setText("Wake word unavailable")
+        QMessageBox.warning(
+            self,
+            "LOUI wake word",
+            f"Could not start local wake-word listening.\\n\\n{message}",
+        )
+
+    def _on_wake_word_finished(self) -> None:
+        if not self.wake_button.isChecked():
+            self.wake_button.setText("Enable “LOUI” wake word")
+            if self.status_label.text() == "Wake word listening":
+                self.status_label.setText("Ready")
+
     def speak_last_reply(self) -> None:
         """Speak the latest reply only after the user presses the button."""
         if not self._last_assistant_text:
@@ -582,6 +654,8 @@ class ChatWindow(QMainWindow):
         self._quit_requested = True
         self.mascot.hide()
         self.tray_icon.hide()
+        if self._wake_thread is not None and self._wake_thread.isRunning():
+            self._wake_thread.stop_listening()
         if self._speech_thread is not None and self._speech_thread.isRunning():
             self._speech_thread.wait(3000)
         self.worker.shutdown()
@@ -601,6 +675,8 @@ class ChatWindow(QMainWindow):
         self._quit_requested = True
         self.mascot.hide()
         self.tray_icon.hide()
+        if self._wake_thread is not None and self._wake_thread.isRunning():
+            self._wake_thread.stop_listening()
         self.worker.shutdown()
         super().closeEvent(event)
         QApplication.quit()
