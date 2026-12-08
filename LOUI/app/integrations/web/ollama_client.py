@@ -102,7 +102,8 @@ class OllamaProvider(BaseIntelligenceProvider):
         try:
             async with self._client(timeout=2.5) as client:
                 resp = await client.get("/api/tags")
-                return resp.status_code == 200
+                resp.raise_for_status()
+                return True
         except Exception:
             return False
 
@@ -170,6 +171,21 @@ class OllamaProvider(BaseIntelligenceProvider):
             if await self.unload_model(model.name):
                 unloaded.append(model.name)
         return unloaded
+
+    @staticmethod
+    def _decode_json_object(raw: str, source: str) -> dict[str, Any]:
+        """Decode an Ollama JSON payload and reject malformed response shapes."""
+        try:
+            data = json.loads(raw)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise ProviderUnavailableError(
+                f"Ollama returned invalid JSON in {source}."
+            ) from exc
+        if not isinstance(data, dict):
+            raise ProviderUnavailableError(
+                f"Ollama returned an unexpected JSON value in {source}."
+            )
+        return data
 
     def _build_messages(self, request: IntelligenceRequest) -> list[dict[str, Any]]:
         msgs: list[dict[str, Any]] = []
@@ -240,7 +256,7 @@ class OllamaProvider(BaseIntelligenceProvider):
                 if not request.stream:
                     resp = await client.post("/api/chat", json=payload)
                     resp.raise_for_status()
-                    data = resp.json()
+                    data = self._decode_json_object(resp.text, "chat response")
                     elapsed = time.perf_counter() - start_time
                     yield self._parse_final_chunk(data, model_id, elapsed, elapsed, tuple(notices))
                     return
@@ -251,7 +267,7 @@ class OllamaProvider(BaseIntelligenceProvider):
                     async for raw_line in resp.aiter_lines():
                         if not raw_line:
                             continue
-                        data = json.loads(raw_line)
+                        data = self._decode_json_object(raw_line, "stream")
                         msg = data.get("message") or {}
                         delta = msg.get("content") or ""
 
