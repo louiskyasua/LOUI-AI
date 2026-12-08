@@ -90,3 +90,66 @@ async def test_computer_tools_can_read_an_explicitly_allowed_secondary_drive(tmp
 
     assert result.status == "completed"
     assert result.output == "Secondary drive content"
+
+
+@pytest.mark.asyncio
+async def test_write_requires_approval_and_creates_file_when_approved(tmp_path):
+    docs = tmp_path / "Documents"
+    docs.mkdir()
+    registry = ToolRegistry()
+    register_computer_file_tools(registry, tmp_path)
+    executor = ToolExecutor(
+        registry, PermissionGuard(tmp_path), AuditLogger(tmp_path / "logs")
+    )
+    call = ToolCall(
+        "pc-write", "write_computer_file",
+        {"path": "Documents/new.txt", "content": "created by LOUI"},
+    )
+
+    pending = await executor.execute(call, approved=False)
+    assert pending.status == "confirmation_required"
+    assert not (docs / "new.txt").exists()
+
+    completed = await executor.execute(call, approved=True)
+    assert completed.status == "completed"
+    assert (docs / "new.txt").read_text(encoding="utf-8") == "created by LOUI"
+
+
+@pytest.mark.asyncio
+async def test_write_refuses_overwrite_and_move_delete_require_approval(tmp_path):
+    docs = tmp_path / "Documents"
+    docs.mkdir()
+    source = docs / "old.txt"
+    source.write_text("original", encoding="utf-8")
+    registry = ToolRegistry()
+    register_computer_file_tools(registry, tmp_path)
+    executor = ToolExecutor(
+        registry, PermissionGuard(tmp_path), AuditLogger(tmp_path / "logs")
+    )
+
+    overwrite_call = ToolCall(
+        "pc-overwrite", "write_computer_file",
+        {"path": "Documents/old.txt", "content": "replacement"},
+    )
+    overwrite_result = await executor.execute(overwrite_call, approved=True)
+    assert overwrite_result.status == "failed"
+    assert source.read_text(encoding="utf-8") == "original"
+
+    move_call = ToolCall(
+        "pc-move", "move_computer_file",
+        {"source": "Documents/old.txt", "destination": "Documents/new.txt"},
+    )
+    pending_move = await executor.execute(move_call, approved=False)
+    assert pending_move.status == "confirmation_required"
+    assert source.exists()
+    moved = await executor.execute(move_call, approved=True)
+    assert moved.status == "completed"
+    assert (docs / "new.txt").exists()
+
+    delete_call = ToolCall("pc-delete", "delete_computer_file", {"path": "Documents/new.txt"})
+    pending_delete = await executor.execute(delete_call, approved=False)
+    assert pending_delete.status == "confirmation_required"
+    assert (docs / "new.txt").exists()
+    deleted = await executor.execute(delete_call, approved=True)
+    assert deleted.status == "completed"
+    assert not (docs / "new.txt").exists()
