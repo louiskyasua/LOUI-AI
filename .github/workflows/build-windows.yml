@@ -34,7 +34,7 @@ jobs:
 
       - name: Verify runtime imports
         run: |
-          python -c "import dotenv; from app.runtime import Runtime; print('Runtime imports OK')"
+          python -c "import dotenv; from app.runtime import LouiRuntime, create_runtime; print('Runtime imports OK')"
 
       - name: Create mascot application icon
         run: |
