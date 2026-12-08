@@ -297,6 +297,7 @@ class ChatWindow(QMainWindow):
         self._assistant_text = ""
         self._last_assistant_text = ""
         self._speech_thread: SpeechThread | None = None
+        self._speak_next_reply = False
         self._wake_thread: WakeWordThread | None = None
         self._quit_requested = False
 
@@ -505,6 +506,11 @@ class ChatWindow(QMainWindow):
             self.chat_view.moveCursor(QTextCursor.MoveOperation.End)
             self.chat_view.insertPlainText("\n\n")
         self.send_button.setEnabled(True)
+        if self._speak_next_reply and self._last_assistant_text:
+            self._speak_next_reply = False
+            self.speak_last_reply()
+        else:
+            self._speak_next_reply = False
         if self.status_label.text() != "Response failed":
             self.status_label.setText("Ready")
         self.input_box.setFocus()
@@ -538,6 +544,7 @@ class ChatWindow(QMainWindow):
         if not self.wake_button.isChecked() or not transcript.strip():
             return
         self.input_box.setPlainText(transcript.strip())
+        self._speak_next_reply = True
         self.status_label.setText("Command recognized")
         self.send_message()
 
