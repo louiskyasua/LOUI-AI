@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QComboBox,
     QPushButton,
     QMessageBox,
     QMenu,
@@ -233,6 +234,12 @@ class ChatWindow(QMainWindow):
         self.hint_label.setObjectName("subtitle")
         footer.addWidget(self.hint_label)
         footer.addStretch()
+        self.provider_selector = QComboBox()
+        self.provider_selector.addItem("Automatic", "auto")
+        self.provider_selector.addItem("Online AI", "online")
+        self.provider_selector.addItem("Ollama (offline)", "offline")
+        self.provider_selector.setToolTip("Choose which AI provider handles new messages.")
+        footer.addWidget(self.provider_selector)
         self.speak_button = QPushButton("Speak reply")
         self.speak_button.setEnabled(False)
         self.speak_button.clicked.connect(self.speak_last_reply)
@@ -335,6 +342,7 @@ class ChatWindow(QMainWindow):
             messages=tuple(self.messages),
             tier="balanced",
             stream=True,
+            provider_override=self.provider_selector.currentData(),
         )
         self.send_button.setEnabled(False)
         self.status_label.setText("Thinking…")
