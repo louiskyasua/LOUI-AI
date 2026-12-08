@@ -100,3 +100,14 @@ def test_speak_text_refuses_to_guess_when_no_male_voice_is_available():
 
     with pytest.raises(RuntimeError, match="No identifiable adult male voice"):
         speak_text("Hello", engine_factory=lambda: engine)
+
+def test_speak_text_splits_sentences_for_natural_pauses(monkeypatch):
+    import app.voice.output as output
+
+    monkeypatch.setattr(output.time, "sleep", lambda _seconds: None)
+    engine = FakeSpeechEngine()
+
+    speak_text("Hello there. How are you? I am LOUI.", engine_factory=lambda: engine)
+
+    assert engine.spoken == ["Hello there.", "How are you?", "I am LOUI."]
+    assert engine.waited
