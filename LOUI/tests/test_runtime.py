@@ -28,6 +28,7 @@ def test_create_runtime_wires_configured_providers(tmp_path) -> None:
         "move_computer_file",
         "delete_computer_file",
         "launch_application",
+        "get_active_window",
         "get_system_status",
         "open_website",
     )
