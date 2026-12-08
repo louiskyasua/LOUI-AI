@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.agent.runner import AgentRunner
+from app.agent.tools import ToolExecutor, ToolRegistry
+from app.agent.workspace_tools import register_workspace_tools
 from app.core.config import LouiConfig, load_config
 from app.core.connectivity import ConnectivityMonitor
 from app.core.events import EventBus
@@ -12,6 +15,8 @@ from app.core.paths import ProjectPaths
 from app.intelligence.engine import AssistantEngine
 from app.integrations.openai.client import OpenAIResponsesProvider
 from app.integrations.web.ollama_client import OllamaProvider
+from app.security.audit import AuditLogger
+from app.security.permissions import PermissionGuard
 from app.security.secrets import SecretManager
 
 
@@ -26,6 +31,9 @@ class LouiRuntime:
     online_provider: OpenAIResponsesProvider
     offline_provider: OllamaProvider
     engine: AssistantEngine
+    tool_registry: ToolRegistry
+    tool_executor: ToolExecutor
+    agent: AgentRunner
 
     def start(self) -> None:
         """Start background connectivity checks inside the running event loop."""
@@ -43,7 +51,7 @@ def create_runtime(
     secrets: SecretManager | None = None,
     event_bus: EventBus | None = None,
 ) -> LouiRuntime:
-    """Load configuration and wire the online/offline assistant providers."""
+    """Load configuration and wire providers, safe tools, and the agent loop."""
     paths = ProjectPaths.from_root(root)
     paths.ensure_runtime_dirs()
     resolved_config = config or load_config(paths)
@@ -66,6 +74,31 @@ def create_runtime(
         offline_provider=offline_provider,
     )
 
+    registry = ToolRegistry()
+    register_workspace_tools(registry, paths.root)
+    executor = ToolExecutor(
+        registry,
+        PermissionGuard(
+            workspace_root=paths.root,
+            require_confirmation_for_tier2=resolved_config.automation.require_confirmation_for_tier2,
+        ),
+        AuditLogger(
+            logs_dir=paths.logs_dir,
+            secret_provider=secret_manager.get_registered_secrets,
+        ),
+    )
+    max_steps = (
+        resolved_config.intelligence.max_autonomous_steps_online
+        if resolved_config.intelligence.prefer_online
+        else resolved_config.intelligence.max_autonomous_steps_offline
+    )
+    agent = AgentRunner(
+        engine=engine,
+        executor=executor,
+        tool_definitions=registry.definitions(),
+        max_steps=max_steps,
+    )
+
     return LouiRuntime(
         paths=paths,
         config=resolved_config,
@@ -74,4 +107,7 @@ def create_runtime(
         online_provider=online_provider,
         offline_provider=offline_provider,
         engine=engine,
+        tool_registry=registry,
+        tool_executor=executor,
+        agent=agent,
     )
