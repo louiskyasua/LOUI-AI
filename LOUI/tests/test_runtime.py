@@ -21,6 +21,7 @@ def test_create_runtime_wires_configured_providers(tmp_path) -> None:
         "create_project_file",
         "list_project_files",
         "read_project_file",
+        "list_computer_roots",
         "list_computer_files",
         "read_computer_file",
     )
