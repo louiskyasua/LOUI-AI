@@ -63,3 +63,21 @@ def test_non_streaming_tool_call_handles_invalid_json_arguments() -> None:
 
     assert chunk.tool_calls[0].arguments == {}
     assert chunk.tool_calls[0].raw_arguments == "{invalid json"
+
+
+def test_response_decoder_rejects_malformed_json() -> None:
+    import pytest
+
+    from app.intelligence.types import ProviderUnavailableError
+
+    with pytest.raises(ProviderUnavailableError, match="invalid JSON"):
+        OllamaProvider._decode_json_object("{not json", "stream")
+
+
+def test_response_decoder_rejects_non_object_json() -> None:
+    import pytest
+
+    from app.intelligence.types import ProviderUnavailableError
+
+    with pytest.raises(ProviderUnavailableError, match="unexpected JSON value"):
+        OllamaProvider._decode_json_object("[]", "chat response")
