@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from app.agent.runner import AgentRunner
+from app.memory.store import ConversationMemory
 from app.agent.tools import ToolExecutor, ToolRegistry
 from app.agent.workspace_tools import register_workspace_tools
 from app.agent.computer_file_tools import register_computer_file_tools
@@ -35,6 +36,7 @@ class LouiRuntime:
     tool_registry: ToolRegistry
     tool_executor: ToolExecutor
     agent: AgentRunner
+    memory: ConversationMemory
 
     def start(self) -> None:
         """Start background connectivity checks inside the running event loop."""
@@ -94,6 +96,7 @@ def create_runtime(
         if resolved_config.intelligence.prefer_online
         else resolved_config.intelligence.max_autonomous_steps_offline
     )
+    memory = ConversationMemory(paths.memory_dir / resolved_config.memory.db_filename)
     agent = AgentRunner(
         engine=engine,
         executor=executor,
@@ -112,4 +115,5 @@ def create_runtime(
         tool_registry=registry,
         tool_executor=executor,
         agent=agent,
+        memory=memory,
     )
