@@ -23,7 +23,7 @@ def test_read_public_webpage_extracts_title_and_visible_text():
     assert "readable content" in result
     assert "ignore this script" not in result
     assert "Navigation text" not in result
-    assert "untrusted data" in result
+    assert "untrusted data" in result\n    assert "<<<BEGIN_UNTRUSTED_DATA" in result\n    assert "<<<END_UNTRUSTED_DATA>>>" in result
 
 
 def test_read_public_webpage_rejects_local_addresses_before_fetch():
