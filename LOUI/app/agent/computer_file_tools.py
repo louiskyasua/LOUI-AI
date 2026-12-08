@@ -1,4 +1,4 @@
-"""Read-only access to user files on mounted local drives."""
+"""Controlled file access across approved mounted local drives."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def register_computer_file_tools(
     roots = tuple(root.resolve() for root in (allowed_roots or discover_local_roots(user_home)))
 
     def list_roots(_: dict[str, Any]) -> str:
-        return "\\n".join(str(root) for root in roots)
+        return "\n".join(str(root) for root in roots)
 
     def list_files(args: dict[str, Any]) -> str:
         folder = _allowed_path(roots, args.get("path", "."))
@@ -92,7 +92,7 @@ def register_computer_file_tools(
             except (OSError, ValueError):
                 continue
             rows.append(child.name + ("/" if child.is_dir() else ""))
-        return "\\n".join(rows[:200]) or "This folder is empty."
+        return "\n".join(rows[:200]) or "This folder is empty."
 
     def read_file(args: dict[str, Any]) -> str:
         target = _allowed_path(roots, args["path"])
