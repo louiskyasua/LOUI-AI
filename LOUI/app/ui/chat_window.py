@@ -55,7 +55,7 @@ class RuntimeThread(QThread):
 
     async def _consume(self, request: IntelligenceRequest) -> None:
         try:
-            async for chunk in self.runtime.engine.stream_generate(request):
+            async for chunk in self.runtime.agent.stream_generate(request):
                 self.chunk_received.emit(chunk)
         except Exception as exc:
             # Provider errors can contain endpoint details; keep the UI message concise.
