@@ -338,8 +338,12 @@ class ChatWindow(QMainWindow):
         self._append_line("YOU", text)
         self._append_line("LOUI", "")
         self._assistant_text = ""
+        request_messages = list(self.messages)
+        saved_context = self.runtime.memory.personal_context()
+        if saved_context:
+            request_messages.insert(0, ChatMessage(role="system", content=saved_context))
         request = IntelligenceRequest(
-            messages=tuple(self.messages),
+            messages=tuple(request_messages),
             tier="balanced",
             stream=True,
             provider_override=self.provider_selector.currentData(),
