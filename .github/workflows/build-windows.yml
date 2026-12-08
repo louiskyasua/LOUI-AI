@@ -32,13 +32,17 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip install pyinstaller pillow
 
+      - name: Verify runtime imports
+        run: |
+          python -c "import dotenv; from app.runtime import Runtime; print('Runtime imports OK')"
+
       - name: Create mascot application icon
         run: |
           python -c "from PIL import Image; Image.open('app/ui/assets/loui_mascot.png').convert('RGBA').save('loui.ico', format='ICO', sizes=[(16,16),(32,32),(48,48),(64,64),(128,128),(256,256)])"
 
       - name: Build Windows executable
         run: |
-          pyinstaller --noconfirm --clean --windowed --name LOUI --icon loui.ico --add-data "app/ui/assets;app/ui/assets" app/main.py
+          pyinstaller --noconfirm --clean --windowed --name LOUI --icon loui.ico --hidden-import dotenv --collect-all dotenv --add-data "app/ui/assets;app/ui/assets" app/main.py
 
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
