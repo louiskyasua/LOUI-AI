@@ -1,4 +1,4 @@
-"""Opt-in, local Vosk wake-word listener for LOUI.
+"""Opt-in, local Vosk wake-word and command listener for LOUI.
 
 The microphone is opened only while the user enables the listener in the UI.
 Audio is processed locally and is not recorded or uploaded.
@@ -39,8 +39,8 @@ class WakeWordListener:
     def stop(self) -> None:
         self._stop.set()
 
-    def listen(self, on_wake_word, on_error=None) -> None:
-        """Listen locally until stopped, calling on_wake_word for the wake word."""
+    def listen(self, on_wake_word, on_command, on_error=None) -> None:
+        """Listen until stopped; after the wake word, emit the next spoken command."""
         if not self.model_path.is_dir():
             raise FileNotFoundError(
                 f"Vosk model not found at {self.model_path}. "
@@ -57,6 +57,7 @@ class WakeWordListener:
         model = Model(str(self.model_path))
         recognizer = KaldiRecognizer(model, 16000)
         self._stop.clear()
+        awaiting_command = False
         try:
             with sd.RawInputStream(
                 samplerate=16000,
@@ -68,10 +69,20 @@ class WakeWordListener:
                     audio, overflowed = stream.read(4000)
                     if overflowed:
                         continue
-                    if recognizer.AcceptWaveform(bytes(audio)):
-                        result = json.loads(recognizer.Result())
-                        if contains_wake_word(result.get("text", "")):
-                            on_wake_word()
+                    if not recognizer.AcceptWaveform(bytes(audio)):
+                        continue
+                    result = json.loads(recognizer.Result())
+                    transcript = result.get("text", "").strip()
+                    if not transcript:
+                        continue
+                    if awaiting_command:
+                        awaiting_command = False
+                        recognizer.Reset()
+                        on_command(transcript)
+                    elif contains_wake_word(transcript):
+                        awaiting_command = True
+                        recognizer.Reset()
+                        on_wake_word()
         except Exception as exc:
             if on_error is not None and not self._stop.is_set():
                 on_error(exc)
