@@ -232,7 +232,7 @@ class ChatWindow(QMainWindow):
             self.chat_view.moveCursor(QTextCursor.MoveOperation.End)
         if chunk.tool_calls:
             names = ", ".join(call.name for call in chunk.tool_calls)
-            self._append_line("TOOL REQUEST", f"{names} (execution is not enabled yet)")
+            self._append_line("TOOL REQUEST", f"{names} (LOUI is checking permissions)")
 
     def _on_approval_requested(self, request_id: str, tool_name: str, arguments: object) -> None:
         details = "\n".join(f"{key}: {value}" for key, value in dict(arguments).items())
