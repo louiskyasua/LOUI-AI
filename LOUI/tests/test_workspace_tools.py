@@ -43,5 +43,5 @@ async def test_workspace_tools_block_paths_outside_project(tmp_path):
     result = await executor.execute(
         ToolCall("read-2", "read_project_file", {"path": "../outside-loui-secret.txt"})
     )
-    assert result.status == "failed"
+    assert result.status == "blocked"
     assert "not for LOUI" not in result.output
