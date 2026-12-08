@@ -102,14 +102,20 @@ class ToolExecutor:
                 call.name, "invalid_arguments", spec.tier, validation_error,
             )
 
-        request = ActionRequest(
-            tool_name=call.name,
-            tier=spec.tier,
-            trust_level=trust_level,
-            command=spec.command(args) if spec.command else "",
-            target_paths=spec.target_paths(args) if spec.target_paths else (),
-            metadata={"argument_names": sorted(args)},
-        )
+        try:
+            request = ActionRequest(
+                tool_name=call.name,
+                tier=spec.tier,
+                trust_level=trust_level,
+                command=spec.command(args) if spec.command else "",
+                target_paths=spec.target_paths(args) if spec.target_paths else (),
+                metadata={"argument_names": sorted(args)},
+            )
+        except (OSError, ValueError, TypeError):
+            return self._record(
+                call.name, "blocked", PermissionTier.BLOCKED,
+                "Tool target failed workspace/path validation.",
+            )
         decision = self._guard.evaluate(request)
         if not decision.allowed:
             return self._record(
