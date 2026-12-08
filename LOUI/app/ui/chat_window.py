@@ -6,6 +6,7 @@ import asyncio
 import itertools
 import os
 import sys
+import threading
 from pathlib import Path
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QThread, Signal, Qt
 from PySide6.QtGui import QPixmap, QTextCursor
@@ -125,11 +126,15 @@ class SpeechThread(QThread):
     def __init__(self, text: str) -> None:
         super().__init__()
         self.text = text
+        self._stop_event = threading.Event()
+
+    def stop_speaking(self) -> None:
+        self._stop_event.set()
 
     def run(self) -> None:
         try:
             from app.voice.output import speak_text
-            speak_text(self.text)
+            speak_text(self.text, stop_event=self._stop_event)
         except Exception as exc:
             self.failed.emit(f"Voice output failed: {type(exc).__name__}. Check audio settings.")
 
@@ -355,7 +360,7 @@ class ChatWindow(QMainWindow):
         footer.addWidget(self.wake_button)
         self.speak_button = QPushButton("Speak reply")
         self.speak_button.setEnabled(False)
-        self.speak_button.clicked.connect(self.speak_last_reply)
+        self.speak_button.clicked.connect(self.toggle_speech)
         footer.addWidget(self.speak_button)
         self.memory_manager_button = QPushButton("Manage memories")
         self.memory_manager_button.clicked.connect(self.open_memory_manager)
@@ -572,12 +577,20 @@ class ChatWindow(QMainWindow):
             return
         if self._speech_thread is not None and self._speech_thread.isRunning():
             return
-        self.speak_button.setEnabled(False)
-        self.speak_button.setText("Speaking…")
+        self.speak_button.setEnabled(True)
+        self.speak_button.setText("Stop speaking")
         self._speech_thread = SpeechThread(self._last_assistant_text)
         self._speech_thread.failed.connect(self._on_speech_failed)
         self._speech_thread.finished.connect(self._on_speech_finished)
         self._speech_thread.start()
+
+    def toggle_speech(self) -> None:
+        if self._speech_thread is not None and self._speech_thread.isRunning():
+            self._speech_thread.stop_speaking()
+            self.speak_button.setText("Stopping…")
+            self.speak_button.setEnabled(False)
+            return
+        self.speak_last_reply()
 
     def _on_speech_failed(self, message: str) -> None:
         self.status_label.setText(message)
