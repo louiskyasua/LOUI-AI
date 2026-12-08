@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 from PySide6.QtCore import QThread, Signal
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
@@ -11,6 +12,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QPushButton,
+    QMessageBox,
     QTextBrowser,
     QTextEdit,
     QVBoxLayout,
@@ -28,11 +30,15 @@ class RuntimeThread(QThread):
     chunk_received = Signal(object)
     request_failed = Signal(str)
     request_finished = Signal()
+    approval_requested = Signal(str, str, object)
 
     def __init__(self, runtime: LouiRuntime) -> None:
         super().__init__()
         self.runtime = runtime
         self.loop: asyncio.AbstractEventLoop | None = None
+        self._approval_ids = itertools.count(1)
+        self._pending_approvals: dict[str, asyncio.Future[bool]] = {}
+        self.runtime.agent._approval_handler = self.request_approval
 
     def run(self) -> None:
         self.loop = asyncio.new_event_loop()
@@ -45,6 +51,28 @@ class RuntimeThread(QThread):
             self.loop.run_until_complete(self.runtime.stop())
             self.loop.close()
             self.loop = None
+
+    async def request_approval(self, tool_name: str, arguments: dict, call_id: str) -> bool:
+        loop = asyncio.get_running_loop()
+        request_id = str(next(self._approval_ids))
+        future: asyncio.Future[bool] = loop.create_future()
+        self._pending_approvals[request_id] = future
+        self.approval_requested.emit(request_id, tool_name, dict(arguments))
+        try:
+            return await asyncio.wait_for(future, timeout=120)
+        except asyncio.TimeoutError:
+            return False
+        finally:
+            self._pending_approvals.pop(request_id, None)
+
+    def resolve_approval(self, request_id: str, approved: bool) -> None:
+        if self.loop is None or not self.loop.is_running():
+            return
+        def finish() -> None:
+            future = self._pending_approvals.get(request_id)
+            if future is not None and not future.done():
+                future.set_result(approved)
+        self.loop.call_soon_threadsafe(finish)
 
     def submit(self, request: IntelligenceRequest) -> None:
         if self.loop is None or not self.loop.is_running():
@@ -150,6 +178,7 @@ class ChatWindow(QMainWindow):
         self.worker.chunk_received.connect(self._on_chunk)
         self.worker.request_failed.connect(self._on_error)
         self.worker.request_finished.connect(self._on_finished)
+        self.worker.approval_requested.connect(self._on_approval_requested)
         self.worker.start()
         self.input_box.installEventFilter(self)
 
@@ -204,6 +233,17 @@ class ChatWindow(QMainWindow):
         if chunk.tool_calls:
             names = ", ".join(call.name for call in chunk.tool_calls)
             self._append_line("TOOL REQUEST", f"{names} (execution is not enabled yet)")
+
+    def _on_approval_requested(self, request_id: str, tool_name: str, arguments: object) -> None:
+        details = "\n".join(f"{key}: {value}" for key, value in dict(arguments).items())
+        answer = QMessageBox.question(
+            self,
+            "LOUI permission request",
+            f"LOUI wants to run: {tool_name}\n\n{details}\n\nAllow this one action?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        self.worker.resolve_approval(request_id, answer == QMessageBox.StandardButton.Yes)
 
     def _on_error(self, message: str) -> None:
         self._append_line("ERROR", message)
