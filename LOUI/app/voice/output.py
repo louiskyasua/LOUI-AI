@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+import re
+import time
 from threading import Event
 from typing import Any
 
@@ -66,24 +68,35 @@ def speak_text(
         engine_factory = pyttsx3.init
 
     engine = engine_factory()
+    # Split at sentence and paragraph boundaries for a calmer speaking rhythm.
+    segments = [part.strip() for part in re.split(r"(?<=[.!?])\\s+|\\n{2,}", message) if part.strip()]
+    interruptible = stop_event is not None and all(
+        callable(getattr(engine, name, None))
+        for name in ("startLoop", "iterate", "isBusy", "endLoop")
+    )
     try:
         _select_male_voice(engine)
-        engine.say(message)
-        # pyttsx3's external-loop mode lets us poll the stop event frequently.
-        if stop_event is not None and all(
-            callable(getattr(engine, name, None))
-            for name in ("startLoop", "iterate", "isBusy", "endLoop")
-        ):
-            engine.startLoop(False)
-            try:
-                while engine.isBusy() and not stop_event.is_set():
-                    engine.iterate()
-                    stop_event.wait(0.01)
-            finally:
-                engine.stop()
-                engine.endLoop()
-        else:
-            engine.runAndWait()
+        for index, segment in enumerate(segments):
+            if stop_event is not None and stop_event.is_set():
+                break
+            engine.say(segment)
+            if interruptible:
+                engine.startLoop(False)
+                try:
+                    while engine.isBusy() and not stop_event.is_set():
+                        engine.iterate()
+                        stop_event.wait(0.01)
+                finally:
+                    engine.stop()
+                    engine.endLoop()
+            else:
+                engine.runAndWait()
+            if index < len(segments) - 1:
+                if stop_event is not None:
+                    if stop_event.wait(0.24):
+                        break
+                else:
+                    time.sleep(0.24)
     finally:
         stop = getattr(engine, "stop", None)
         if callable(stop):
