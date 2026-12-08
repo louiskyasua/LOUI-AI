@@ -69,7 +69,7 @@ def speak_text(
 
     engine = engine_factory()
     # Split at sentence and paragraph boundaries for a calmer speaking rhythm.
-    segments = [part.strip() for part in re.split(r"(?<=[.!?])\\s+|\\n{2,}", message) if part.strip()]
+    segments = [part.strip() for part in re.split(r"(?<=[.!?])\s+|\n{2,}", message) if part.strip()]
     interruptible = stop_event is not None and all(
         callable(getattr(engine, name, None))
         for name in ("startLoop", "iterate", "isBusy", "endLoop")
