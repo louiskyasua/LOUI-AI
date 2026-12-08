@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 from app.intelligence.types import ChatMessage, IntelligenceChunk, IntelligenceRequest
 from app.intelligence.personality import LOUI_PERSONALITY
 from app.memory.suggestions import suggest_memory_fact
+from app.security.redaction import redact_secrets
 from app.runtime import LouiRuntime
 
 
@@ -106,9 +107,11 @@ class RuntimeThread(QThread):
                 self.chunk_received.emit(chunk)
         except Exception as exc:
             # Provider errors can contain endpoint details; keep the UI message concise.
-            self.request_failed.emit(
-                f"{type(exc).__name__}. Check your OpenAI configuration or Ollama service."
+            safe_detail = redact_secrets(
+                str(exc),
+                extra_secrets=[self.runtime.secrets.get_secret("OPENAI_API_KEY") or ""],
             )
+            self.request_failed.emit(f"{type(exc).__name__}: {safe_detail}")
         finally:
             self.request_finished.emit()
 
