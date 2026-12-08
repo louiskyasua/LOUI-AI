@@ -17,6 +17,8 @@ def test_create_runtime_wires_configured_providers(tmp_path) -> None:
     assert isinstance(runtime.online_provider, OpenAIResponsesProvider)
     assert isinstance(runtime.offline_provider, OllamaProvider)
     assert isinstance(runtime.engine, AssistantEngine)
+    assert runtime.tool_registry.names() == ("list_project_files", "read_project_file")
+    assert runtime.agent is not None
     assert runtime.connectivity.status().ollama_reachable is False
 
 
