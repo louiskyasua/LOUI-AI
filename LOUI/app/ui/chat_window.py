@@ -121,9 +121,10 @@ class FloatingMascot(QWidget):
         )
         self._on_click = on_click
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setFixedSize(190, 255)
+        self.setFixedSize(170, 255)
         self.art = QSvgWidget(str(Path(__file__).parent / "assets" / "loui_mascot.svg"), self)
-        self.art.setGeometry(0, 0, 190, 255)
+        self.art.setGeometry(0, 0, 170, 255)
+        self.art.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
         screen = QApplication.primaryScreen()
         bounds = screen.availableGeometry() if screen else None
