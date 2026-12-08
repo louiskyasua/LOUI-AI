@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import itertools
-from PySide6.QtCore import QThread, Signal
+from pathlib import Path
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QThread, Signal, Qt
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -13,11 +14,15 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QPushButton,
     QMessageBox,
+    QMenu,
+    QStyle,
+    QSystemTrayIcon,
     QTextBrowser,
     QTextEdit,
     QVBoxLayout,
     QWidget,
 )
+from PySide6.QtSvgWidgets import QSvgWidget
 
 from app.intelligence.types import ChatMessage, IntelligenceChunk, IntelligenceRequest
 from app.runtime import LouiRuntime
@@ -99,6 +104,47 @@ class RuntimeThread(QThread):
             self.wait(5000)
 
 
+
+
+class FloatingMascot(QWidget):
+    """Small always-on-top animated mascot; clicking it opens the chat."""
+
+    def __init__(self, on_click) -> None:
+        super().__init__(
+            None,
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.WindowDoesNotAcceptFocus,
+        )
+        self._on_click = on_click
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        self.setFixedSize(190, 255)
+        self.art = QSvgWidget(str(Path(__file__).parent / "assets" / "loui_mascot.svg"), self)
+        self.art.setGeometry(0, 0, 190, 255)
+
+        screen = QApplication.primaryScreen()
+        bounds = screen.availableGeometry() if screen else None
+        start = QPoint(
+            bounds.right() - self.width() - 22 if bounds else 40,
+            bounds.bottom() - self.height() - 45 if bounds else 80,
+        )
+        self.move(start)
+        self.float_animation = QPropertyAnimation(self, b"pos", self)
+        self.float_animation.setDuration(2600)
+        self.float_animation.setStartValue(start)
+        self.float_animation.setKeyValueAt(0.5, QPoint(start.x(), start.y() - 16))
+        self.float_animation.setEndValue(start)
+        self.float_animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        self.float_animation.setLoopCount(-1)
+        self.float_animation.start()
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+        super().mousePressEvent(event)
+
+
 class ChatWindow(QMainWindow):
     """Simple streaming chat window for the LOUI assistant."""
 
@@ -107,6 +153,7 @@ class ChatWindow(QMainWindow):
         self.runtime = runtime
         self.messages: list[ChatMessage] = []
         self._assistant_text = ""
+        self._quit_requested = False
 
         self.setWindowTitle("LOUI — AI Assistant")
         self.resize(1000, 720)
@@ -181,6 +228,26 @@ class ChatWindow(QMainWindow):
         self.worker.approval_requested.connect(self._on_approval_requested)
         self.worker.start()
         self.input_box.installEventFilter(self)
+
+        self.mascot = FloatingMascot(self.showNormal)
+        self.mascot.show()
+        self._tray_available = QSystemTrayIcon.isSystemTrayAvailable()
+        self.tray_icon = QSystemTrayIcon(
+            QApplication.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon), self
+        )
+        self.tray_icon.setToolTip("LOUI — running in the background")
+        tray_menu = QMenu()
+        show_action = tray_menu.addAction("Open LOUI chat")
+        show_action.triggered.connect(self.showNormal)
+        self.mascot_action = tray_menu.addAction("Hide floating mascot")
+        self.mascot_action.triggered.connect(self._toggle_mascot)
+        tray_menu.addSeparator()
+        quit_action = tray_menu.addAction("Quit LOUI")
+        quit_action.triggered.connect(self.quit_app)
+        self.tray_icon.setContextMenu(tray_menu)
+        self.tray_icon.activated.connect(self._tray_activated)
+        if self._tray_available:
+            self.tray_icon.show()
 
     def _on_ready(self) -> None:
         self.status_label.setText("Ready")
@@ -259,7 +326,43 @@ class ChatWindow(QMainWindow):
             self.status_label.setText("Ready")
         self.input_box.setFocus()
 
+    def _toggle_mascot(self) -> None:
+        if self.mascot.isVisible():
+            self.mascot.hide()
+            self.mascot_action.setText("Show floating mascot")
+        else:
+            self.mascot.show()
+            self.mascot_action.setText("Hide floating mascot")
+
+    def _tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason in (
+            QSystemTrayIcon.ActivationReason.Trigger,
+            QSystemTrayIcon.ActivationReason.DoubleClick,
+        ):
+            self.showNormal()
+            self.raise_()
+            self.activateWindow()
+
+    def quit_app(self) -> None:
+        self._quit_requested = True
+        self.mascot.hide()
+        self.tray_icon.hide()
+        self.worker.shutdown()
+        QApplication.quit()
+
     def closeEvent(self, event: object) -> None:
+        if self._tray_available and not self._quit_requested:
+            event.ignore()
+            self.hide()
+            self.tray_icon.showMessage(
+                "LOUI is still running",
+                "Use the LOUI tray icon or floating mascot to reopen the assistant.",
+                QSystemTrayIcon.MessageIcon.Information,
+                2500,
+            )
+            return
+        self.mascot.hide()
+        self.tray_icon.hide()
         self.worker.shutdown()
         super().closeEvent(event)
 
@@ -267,6 +370,7 @@ class ChatWindow(QMainWindow):
 def run_desktop(runtime: LouiRuntime) -> int:
     """Launch the LOUI desktop application."""
     app = QApplication.instance() or QApplication([])
+    app.setQuitOnLastWindowClosed(False)
     window = ChatWindow(runtime)
     window.show()
     return app.exec()
