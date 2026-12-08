@@ -24,6 +24,9 @@ def test_create_runtime_wires_configured_providers(tmp_path) -> None:
         "list_computer_roots",
         "list_computer_files",
         "read_computer_file",
+        "write_computer_file",
+        "move_computer_file",
+        "delete_computer_file",
     )
     assert runtime.agent is not None
     assert runtime.connectivity.status().ollama_reachable is False
